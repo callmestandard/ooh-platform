@@ -11,6 +11,7 @@ import OwnerPicker, { type OwnerAccount, type OwnerChoice } from '@/components/a
 import { readDeck } from '@/lib/deck-import/read';
 import { extractBoard, deckCity, findContact, deckBoilerplate, withoutBoilerplate, DECK_COLUMNS } from '@/lib/deck-import/extract';
 import SavedContacts from '@/components/admin/SavedContacts';
+import ImportHistory from '@/components/import/ImportHistory';
 import PhotoCropper from '@/components/admin/PhotoCropper';
 import PhotoReview, { type ReviewItem } from '@/components/admin/PhotoReview';
 import { ownerContactKey, EMAIL_RE } from '@/lib/owner-contacts';
@@ -426,6 +427,9 @@ export default function ImportBoardsPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   // Deck imports (PowerPoint/PDF): slide photos waiting to upload, and what was read.
   const [deckMode, setDeckMode] = useState(false);
+  // The file being imported, for the import history (migration 068).
+  const [sourceFile, setSourceFile] = useState('');
+  const [historyKey, setHistoryKey] = useState(0);
   const [deckPhotos, setDeckPhotos] = useState<Record<string, { blob: Blob; url: string }>>({});
   const [deckSummary, setDeckSummary] = useState<{ file: string; slides: number; boards: number; skipped: number[] } | null>(null);
   const [deckProgress, setDeckProgress] = useState('');
@@ -570,6 +574,7 @@ export default function ImportBoardsPage() {
   }
 
   async function handleFile(file: File) {
+    setSourceFile(file.name);
     if (DECK_EXT.test(file.name)) return handleDeck(file);
     setDeckMode(false);
     setDeckSummary(null);
@@ -830,6 +835,12 @@ export default function ImportBoardsPage() {
     const BATCH = 50;
     let inserted = 0;
     let updated = 0;
+    // One import record for the whole file: the first batch opens it, the rest join it.
+    // null = no record (the server couldn't open one); imports still go ahead.
+    let importBatchId: string | null | undefined;
+    const batchMeta = () => importBatchId === undefined
+      ? { fileName: sourceFile || deckSummary?.file || '', fileKind: deckMode ? 'deck' : 'spreadsheet', totalRows: rows.length }
+      : importBatchId ? { id: importBatchId } : undefined;
 
     for (let i = 0; i < selected.length; i += BATCH) {
       let batchRows = selected.slice(i, i + BATCH);
@@ -887,10 +898,11 @@ export default function ImportBoardsPage() {
             ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
           },
           body: JSON.stringify(adminMode
-            ? { rows: batch, updates, admin: { ownerId: adminOwner.ownerId, ownerName: adminOwner.ownerId ? null : adminOwner.ownerName.trim() || null, source: adminSource.trim(), verification: adminVerification } }
-            : { rows: batch, updates }),
+            ? { rows: batch, updates, importBatch: batchMeta(), admin: { ownerId: adminOwner.ownerId, ownerName: adminOwner.ownerId ? null : adminOwner.ownerName.trim() || null, source: adminSource.trim(), verification: adminVerification } }
+            : { rows: batch, updates, importBatch: batchMeta() }),
         });
         const data = await res.json();
+        if (importBatchId === undefined && 'importBatchId' in data) importBatchId = data.importBatchId ?? null;
         inserted += data.inserted ?? 0;
         updated += data.updated ?? 0;
         // A rejected batch is reported row by row, not swallowed.
@@ -915,8 +927,25 @@ export default function ImportBoardsPage() {
       setPublishProgress(Math.round(((i + Math.min(BATCH, selected.length - i)) / selected.length) * 100));
     }
 
+    // Close the import record with every row that was not saved and why
+    // (rows the owner chose to leave out are not failures).
+    if (importBatchId) {
+      const failedRows = skipped
+        .filter(r => !(r.issues.length === 1 && r.issues[0] === 'Deselected by you'))
+        .map(r => ({ row_no: r.row_no, name: r.name, city: r.city, reason: r.issues.join('; ') }));
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        await fetch('/api/import-boards', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}) },
+          body: JSON.stringify({ importBatchId, failedRows }),
+        });
+      } catch { /* the boards are saved; only the history entry stays open */ }
+    }
+
     setPublishResult({ inserted, updated, skipped });
     setPublishing(false);
+    setHistoryKey(k => k + 1);
     toastSuccess([inserted ? `${inserted} added` : '', updated ? `${updated} updated` : ''].filter(Boolean).join(' · ') || 'Nothing was saved');
   }
 
@@ -1140,6 +1169,8 @@ export default function ImportBoardsPage() {
             </a>
             <span style={{ fontSize: '0.75rem', color: '#94A3B8' }}>— 15 columns, 4 example rows, instructions sheet</span>
           </div>
+
+          {rawRows.length === 0 && !parsing && <ImportHistory refreshKey={historyKey} adminView={adminMode} />}
 
           {deckMode && deckSummary && (
             <div data-deck-summary style={{ marginTop: 20, background: '#F5F3FF', border: '1px solid #DDD6FE', borderRadius: 10, padding: '12px 14px' }}>

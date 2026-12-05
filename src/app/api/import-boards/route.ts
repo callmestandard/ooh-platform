@@ -90,6 +90,55 @@ function friendlyDbError(msg?: string): string {
 
 /** A re-uploaded board that replaces the details of one already listed. */
 type UpdateRow = { id: string; row: InsertRow };
+
+/**
+ * The import this batch belongs to (migration 068). The page sends file details
+ * with its first batch and gets an id back; later batches send that id.
+ */
+type ImportBatchMeta = { id?: string; fileName?: string; fileKind?: string; totalRows?: number };
+
+/**
+ * The import record to add this batch to, or null if there is none (e.g. 068
+ * not applied yet). Only the person who started an import can add to it, and
+ * only while it is still running. Called after the caller has been authorised.
+ */
+async function resolveBatch(
+  uid: string,
+  meta: ImportBatchMeta | undefined,
+  who: { ownerId: string | null; ownerName?: string | null; byAdmin: boolean; source?: string | null },
+): Promise<string | null> {
+  if (!meta || typeof meta !== 'object') return null;
+  if (meta.id) {
+    if (!UUID.test(String(meta.id))) return null;
+    const { data } = await supabaseAdmin.from('import_batches').select('id').eq('id', meta.id)
+      .eq('created_by', uid).eq('status', 'in_progress').maybeSingle();
+    return (data as { id: string } | null)?.id ?? null;
+  }
+  const kind = ['spreadsheet', 'deck', 'form'].includes(String(meta.fileKind)) ? String(meta.fileKind) : null;
+  const total = Number.isInteger(meta.totalRows) && meta.totalRows! >= 0 ? Math.min(meta.totalRows!, 100000) : 0;
+  const { data, error } = await supabaseAdmin.from('import_batches').insert({
+    owner_id: who.ownerId,
+    owner_name: who.ownerId ? null : String(who.ownerName ?? '').trim().slice(0, 200) || null,
+    created_by: uid,
+    by_admin: who.byAdmin,
+    source: String(who.source ?? '').trim().slice(0, 200) || null,
+    file_name: String(meta.fileName ?? '').trim().slice(0, 255) || null,
+    file_kind: kind,
+    total_rows: total,
+  }).select('id').single();
+  if (error) { console.error('[import-boards] import record not started:', error.message); return null; }
+  return (data as { id: string }).id;
+}
+
+/** Add this batch's saved boards to the import record's totals. */
+async function addToBatch(id: string | null, inserted: number, updated: number) {
+  if (!id || (!inserted && !updated)) return;
+  const { data } = await supabaseAdmin.from('import_batches').select('inserted, updated').eq('id', id).single();
+  const cur = data as { inserted: number; updated: number } | null;
+  if (!cur) return;
+  await supabaseAdmin.from('import_batches')
+    .update({ inserted: cur.inserted + inserted, updated: cur.updated + updated }).eq('id', id);
+}
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function POST(req: NextRequest) {
@@ -97,7 +146,7 @@ export async function POST(req: NextRequest) {
   if (!user) return unauthorized();
 
   try {
-    const { rows: sent, admin, updates: sentUpdates } = (await req.json()) as { rows?: InsertRow[]; admin?: AdminImport; updates?: UpdateRow[] };
+    const { rows: sent, admin, updates: sentUpdates, importBatch } = (await req.json()) as { rows?: InsertRow[]; admin?: AdminImport; updates?: UpdateRow[]; importBatch?: ImportBatchMeta };
     const rows = Array.isArray(sent) ? sent : [];
     const updates = Array.isArray(sentUpdates) ? sentUpdates.filter(u => u && UUID.test(String(u.id)) && u.row) : [];
     if (rows.length === 0 && updates.length === 0) {
@@ -105,10 +154,21 @@ export async function POST(req: NextRequest) {
     }
 
     if (admin) {
-      const added = rows.length ? await adminImport(user.id, rows, admin) : NextResponse.json({ inserted: 0, ids: [] });
-      if (!updates.length || !added.ok) return added;
+      // The role is checked here too, before an import record is opened.
+      const { data: me } = await supabaseAdmin.from('profiles').select('role').eq('id', user.id).maybeSingle();
+      if ((me as { role?: string } | null)?.role !== 'admin') {
+        return NextResponse.json({ error: 'Only admins can import on behalf of others' }, { status: 403 });
+      }
+      const batchId = await resolveBatch(user.id, importBatch, { ownerId: admin.ownerId ?? null, ownerName: admin.ownerName, byAdmin: true, source: admin.source });
+      const added = rows.length ? await adminImport(user.id, rows, admin, batchId) : NextResponse.json({ inserted: 0, ids: [] });
+      const addedBody = await added.clone().json().catch(() => ({}));
+      if (!updates.length || !added.ok) {
+        await addToBatch(batchId, addedBody.inserted ?? 0, 0);
+        return NextResponse.json({ ...addedBody, importBatchId: batchId }, { status: added.status });
+      }
       const res = await updateBoards(user.id, updates, { admin });
-      return NextResponse.json({ ...(await added.json()), ...res }, { status: res.error && !res.updated ? 500 : 200 });
+      await addToBatch(batchId, addedBody.inserted ?? 0, res.updated);
+      return NextResponse.json({ ...addedBody, ...res, importBatchId: batchId }, { status: res.error && !res.updated ? 500 : 200 });
     }
 
     // Stamp ownership from the auth session — never trust a client-sent owner_id.
@@ -122,8 +182,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Only board owners and their teams can import boards' }, { status: 403 });
     }
     const { data: isAdmin } = ownerId === user.id ? { data: true } : await supabaseAdmin.rpc('is_owner_admin', { p_owner_id: ownerId, p_uid: user.id });
+    const batchId = await resolveBatch(user.id, importBatch, { ownerId, byAdmin: false });
     const updated = updates.length ? await updateBoards(user.id, updates, { ownerId, ownerAdmin: !!isAdmin }) : { updated: 0 };
-    if (!rows.length) return NextResponse.json({ inserted: 0, ...updated }, { status: updated.error && !updated.updated ? 500 : 200 });
+    if (!rows.length) {
+      await addToBatch(batchId, 0, updated.updated);
+      return NextResponse.json({ inserted: 0, ...updated, importBatchId: batchId }, { status: updated.error && !updated.updated ? 500 : 200 });
+    }
     // Boards only show as "Partner verified" once our team has approved the
     // owner (migration 050). Before that, or if the check fails, they start pending.
     const { data: approval } = await supabaseAdmin.from('owner_approvals').select('owner_id').eq('owner_id', ownerId).maybeSingle();
@@ -153,16 +217,56 @@ export async function POST(req: NextRequest) {
       // This route runs as the service role, which the 042 trigger trusts to set this.
       verification_status: approved ? 'partner_verified' : 'pending',
       last_verified_at: approved ? new Date().toISOString() : null,
+      ...(batchId ? { import_batch_id: batchId } : {}),
     }));
 
     const { ids, failed } = await insertEach(payload);
     const inserted = ids.filter(Boolean).length;
+    await addToBatch(batchId, inserted, updated.updated);
     if (!inserted && failed.length) {
-      return NextResponse.json({ inserted: 0, ...updated, failedRows: failed, error: failed[0].error }, { status: 500 });
+      return NextResponse.json({ inserted: 0, ...updated, failedRows: failed, error: failed[0].error, importBatchId: batchId }, { status: 500 });
     }
-    return NextResponse.json({ inserted, ...updated, ...(failed.length ? { failedRows: failed } : {}) });
+    return NextResponse.json({ inserted, ...updated, ...(failed.length ? { failedRows: failed } : {}), importBatchId: batchId });
   } catch (err) {
     console.error('[import-boards]', err);
+    return NextResponse.json({ error: 'Server error' }, { status: 500 });
+  }
+}
+
+/**
+ * Finish an import: record the rows that were not saved (with reasons) and the
+ * final status. Only the person who started it may finish it, once.
+ * Body: { importBatchId, failedRows: [{ row_no, name, city, reason }], cancelled? }
+ */
+export async function PATCH(req: NextRequest) {
+  const user = await requireAuth(req);
+  if (!user) return unauthorized();
+  try {
+    const { importBatchId, failedRows, cancelled } = (await req.json()) as {
+      importBatchId?: string; failedRows?: { row_no?: unknown; name?: unknown; city?: unknown; reason?: unknown }[]; cancelled?: boolean;
+    };
+    if (!importBatchId || !UUID.test(String(importBatchId))) return NextResponse.json({ error: 'Unknown import' }, { status: 400 });
+    const { data: batch } = await supabaseAdmin.from('import_batches').select('id, inserted, updated')
+      .eq('id', importBatchId).eq('created_by', user.id).eq('status', 'in_progress').maybeSingle();
+    const b = batch as { id: string; inserted: number; updated: number } | null;
+    if (!b) return NextResponse.json({ error: 'This import is not open' }, { status: 404 });
+
+    const list = (Array.isArray(failedRows) ? failedRows : []).slice(0, 2000).map(f => ({
+      row_no: Number.isFinite(Number(f?.row_no)) ? Number(f.row_no) : null,
+      name: String(f?.name ?? '').slice(0, 200),
+      city: String(f?.city ?? '').slice(0, 100),
+      reason: String(f?.reason ?? '').slice(0, 400),
+    }));
+    const failedCount = Array.isArray(failedRows) ? failedRows.length : 0;
+    const saved = b.inserted + b.updated;
+    const status = cancelled ? 'cancelled' : !saved && failedCount ? 'failed' : failedCount ? 'partial' : 'completed';
+    const { error } = await supabaseAdmin.from('import_batches').update({
+      status, failed: failedCount, failed_rows: list, finished_at: new Date().toISOString(),
+    }).eq('id', b.id);
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ ok: true, status });
+  } catch (err) {
+    console.error('[import-boards PATCH]', err);
     return NextResponse.json({ error: 'Server error' }, { status: 500 });
   }
 }
@@ -196,7 +300,7 @@ function boardFields(r: InsertRow) {
 
 // Admin import: our team loads inventory from a deck or list. The caller's
 // role is checked here, not trusted from the client.
-async function adminImport(uid: string, rows: InsertRow[], admin: AdminImport) {
+async function adminImport(uid: string, rows: InsertRow[], admin: AdminImport, batchId: string | null = null) {
   const { data: me } = await supabaseAdmin.from('profiles').select('role').eq('id', uid).maybeSingle();
   if ((me as { role?: string } | null)?.role !== 'admin') {
     return NextResponse.json({ error: 'Only admins can import on behalf of others' }, { status: 403 });
@@ -222,6 +326,7 @@ async function adminImport(uid: string, rows: InsertRow[], admin: AdminImport) {
     source: source.slice(0, 200),
     verification_status: admin.verification,
     last_verified_at: admin.verification === 'verified' ? new Date().toISOString() : null,
+    ...(batchId ? { import_batch_id: batchId } : {}),
   }));
   const { ids: idsInOrder, failed } = await insertEach(payload);
   if (!idsInOrder.some(Boolean) && failed.length) {

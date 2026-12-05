@@ -82,6 +82,50 @@ async function main() {
   check('admin import: each brand is on its own board', admBoards.length === 4 && aligned, admBoards.map(b => `${b.name.split('-').pop()}=${brandOf[b.id]}`).join(' '));
   const names = must(await svc.from('board_owner_names').select('board_id').in('board_id', admBoards.map(b => b.id)), 'owner names');
   check('admin import: owner name saved on the 4 boards', names.length === 4);
+
+  // 5. Import history (068). Skipped, with a note, if the table isn't there yet.
+  const { error: noTable } = await svc.from('import_batches').select('id').limit(1);
+  if (noTable) { check('import history: table present (068 applied)', false, noTable.message); return; }
+  // Two batches of one import, then finish it.
+  r = await post(owner.token, { rows: batch('hist'), importBatch: { fileName: 'qa-history.xlsx', fileKind: 'spreadsheet', totalRows: 7 } });
+  const batchId = r.data.importBatchId;
+  check('history: first batch opens an import record', !!batchId && r.data.inserted === 4, JSON.stringify(r.data).slice(0, 100));
+  r = await post(owner.token, { rows: [row('hist-6'), row('hist-7')], importBatch: { id: batchId } });
+  check('history: second batch joins the same record', r.data.importBatchId === batchId && r.data.inserted === 2, JSON.stringify(r.data).slice(0, 100));
+  const stamped = must(await svc.from('boards').select('id').eq('import_batch_id', batchId), 'stamped boards');
+  check('history: every saved board points to its import', stamped.length === 6, `${stamped.length} boards`);
+  let rec = must(await svc.from('import_batches').select('*').eq('id', batchId).single(), 'record');
+  check('history: running totals are right', rec.inserted === 6 && rec.status === 'in_progress' && rec.owner_id === owner.id && rec.total_rows === 7, `${rec.inserted} ${rec.status}`);
+
+  // Someone else can't add to or finish this import.
+  const other = await makeUser('owner2', 'owner');
+  r = await post(other.token, { rows: [row('intruder')], importBatch: { id: batchId } });
+  check("history: another owner's batch is not added to this import", r.data.importBatchId == null || r.data.importBatchId !== batchId, JSON.stringify(r.data).slice(0, 100));
+  const patch = (token, body) => fetch(`${BASE}/api/import-boards`, { method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(body) }).then(async x => ({ status: x.status, data: await x.json().catch(() => ({})) }));
+  let p = await patch(other.token, { importBatchId: batchId, failedRows: [] });
+  check('history: another owner cannot finish this import', p.status === 404, `status ${p.status}`);
+
+  p = await patch(owner.token, { importBatchId: batchId, failedRows: [{ row_no: 3, name: 'test board hist-3', city: CITY, reason: 'a number field contains text' }] });
+  rec = must(await svc.from('import_batches').select('*').eq('id', batchId).single(), 'record');
+  check('history: finishing records failed rows and "partial"', p.status === 200 && rec.status === 'partial' && rec.failed === 1 && rec.failed_rows?.[0]?.row_no === 3 && !!rec.finished_at, `${rec.status} failed=${rec.failed}`);
+  p = await patch(owner.token, { importBatchId: batchId, failedRows: [] });
+  check('history: a finished import cannot be finished again', p.status === 404, `status ${p.status}`);
+
+  // Who can read it.
+  const signedIn = u => createClient(URL_, ANON, { auth: { persistSession: false }, global: { headers: { Authorization: `Bearer ${u.token}` } } });
+  const asOwner = signedIn(owner), asOther = signedIn(other), asAdmin = signedIn(adm);
+  const anon = createClient(URL_, ANON, { auth: { persistSession: false } });
+  const sees = async c => { const { data, error } = await c.from('import_batches').select('id, failed_rows').eq('id', batchId); return error ? `error ${error.code}` : data.length; };
+  check('history: the owner sees their import', (await sees(asOwner)) === 1);
+  check("history: another owner can't see it", (await sees(asOther)) === 0, String(await sees(asOther)));
+  check('history: our team can see it', (await sees(asAdmin)) === 1);
+  const anonSees = await sees(anon);
+  check("history: a visitor can't see it", anonSees === 0 || String(anonSees).startsWith('error'), String(anonSees));
+  const { error: writeErr } = await asOwner.from('import_batches').update({ status: 'completed' }).eq('id', batchId).select();
+  rec = must(await svc.from('import_batches').select('status').eq('id', batchId).single(), 'record');
+  check('history: owners cannot edit the record directly', rec.status === 'partial', writeErr?.message ?? 'no error, unchanged');
+  const { data: col, error: colErr } = await anon.from('boards').select('import_batch_id').limit(1);
+  check("history: visitors can't read which import made a board", !!colErr, colErr ? colErr.message : JSON.stringify(col));
 }
 
 async function cleanup() {
@@ -93,6 +137,7 @@ async function cleanup() {
     must(await svc.from('boards').delete().in('id', ids), 'delete boards');
   }
   await svc.from('owner_sales_contacts').delete().like('owner_key', '%qa import owner%');
+  if (users.length) await svc.from('import_batches').delete().in('created_by', users); // ignored if 068 isn't applied
   for (const id of users) await svc.auth.admin.deleteUser(id);
   const still = must(await svc.from('boards').select('id').eq('city', CITY), 'recheck');
   check('cleanup: no test boards left', still.length === 0, `${still.length} left`);
