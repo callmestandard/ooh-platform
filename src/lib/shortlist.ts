@@ -57,6 +57,19 @@ export function toggleShortlist(id: string): boolean {
   return true;
 }
 
+/**
+ * Adds several boards at once, keeping order, up to the limit.
+ * Returns how many were newly added and how many didn't fit.
+ */
+export function addManyToShortlist(newIds: string[]): { added: number; skipped: number } {
+  const ids = read();
+  const fresh = [...new Set(newIds)].filter(id => !ids.includes(id));
+  const room = Math.max(0, SHORTLIST_MAX - ids.length);
+  const take = fresh.slice(0, room);
+  if (take.length) write([...ids, ...take]);
+  return { added: take.length, skipped: fresh.length - take.length };
+}
+
 export function removeFromShortlist(id: string) { write(read().filter(x => x !== id)); }
 export function setShortlist(ids: string[]) { write([...new Set(ids)]); }
 export function clearShortlist() { write([]); }

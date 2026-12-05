@@ -97,6 +97,8 @@ type Props = {
   onArea?: (ids: Set<string> | null) => void;
   /** Explorer: bump to remove the drawn area from outside (the list's "Clear area"). */
   clearArea?: number;
+  /** Explorer: shown under the area chip once an area is chosen (phones: save the area's boards). */
+  areaAction?: React.ReactNode;
 };
 
 type AreaMode = 'spot' | 'road';
@@ -118,7 +120,7 @@ function coreOf(boards: MapBoard[]): MapBoard[] {
 export default function MarketplaceMap({
   boards, onOpen, hoveredId = null, onHover, selectedId, onSelect, onView, initialCamera,
   fitKey, trimOutliers, cooperative = true, preview = true, explorer, verificationColors, focus, fitPadding, intel,
-  onArea, clearArea = 0,
+  onArea, clearArea = 0, areaAction,
 }: Props) {
   // ── Select an area: a circle around a spot, or a strip along a road ──
   const [drawing, setDrawing] = useState(false);
@@ -488,6 +490,7 @@ export default function MarketplaceMap({
               <button type="button" onClick={() => setTaps([])} aria-label="Clear area">✕</button>
             </div>
           )}
+          {!drawing && inArea && inArea.size > 0 && areaAction}
           {layersOpen && (
             <div className="ooh-layers" role="dialog" aria-label="Map layers" data-layers-panel>
               <p className="ooh-layers-h">Layers</p>

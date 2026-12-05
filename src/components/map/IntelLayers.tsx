@@ -52,7 +52,12 @@ export default function IntelLayers({ population, places, categories, beforeId, 
   useEffect(() => {
     const map = mapRef?.getMap();
     if (!map || !beforeId) return;
-    const check = () => setBefore(map.getLayer(beforeId) ? beforeId : undefined);
+    // getLayer throws once the map is torn down (its style is gone).
+    const check = () => {
+      let has = false;
+      try { has = !!map.getLayer(beforeId); } catch { /* map removed */ }
+      setBefore(has ? beforeId : undefined);
+    };
     check();
     map.on('styledata', check);
     return () => { map.off('styledata', check); };
