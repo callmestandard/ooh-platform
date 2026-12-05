@@ -105,13 +105,16 @@ async function verify() {
   check('owner cannot answer for a different board in the same city', !!r.error, r.error?.message ?? 'inserted');
   r = await o.from('availability_responses').insert({ request_id: reqOwn, owner_id: O.id, board_id: B.own, available: true, quoted_rate: 4500000, note: 'QA quote' });
   check('owner can quote for the requested board', !r.error, r.error?.message);
-  check('stage → quote_received', (await stageOf(reqOwn)).stage === 'quote_received');
-  const seen = (await a.from('availability_responses').select('quoted_rate').eq('request_id', reqOwn)).data ?? [];
-  check('buyer sees the quote', seen.length === 1 && Number(seen[0].quoted_rate) === 4500000, JSON.stringify(seen));
+  // Since 061: the request waits for our quotation, and the owner's price stays private.
+  check('stage → owner_responded (waits for our quotation)', (await stageOf(reqOwn)).stage === 'owner_responded', (await stageOf(reqOwn)).stage);
+  const seen = (await a.from('availability_responses').select('quoted_rate, note').eq('request_id', reqOwn)).data ?? [];
+  check('buyer sees the reply but not the owner\'s price', seen.length === 1 && seen[0].quoted_rate === null && seen[0].note === 'QA quote', JSON.stringify(seen));
+  const priv = (await admin.from('request_owner_prices').select('owner_net_monthly').eq('request_id', reqOwn).order('recorded_at', { ascending: false }).limit(1)).data ?? [];
+  check('the owner\'s price is recorded privately', Number(priv[0]?.owner_net_monthly) === 4500000, JSON.stringify(priv));
 
   // ── Buyer can't skip stages or edit ──
   r = await a.from('availability_requests').update({ stage: 'confirmed' }).eq('id', reqOwn);
-  check('buyer cannot mark a request confirmed', !!r.error && (await stageOf(reqOwn)).stage === 'quote_received', r.error?.message ?? 'updated');
+  check('buyer cannot mark a request confirmed', !!r.error && (await stageOf(reqOwn)).stage === 'owner_responded', r.error?.message ?? 'updated');
   r = await a.from('availability_requests').update({ end_date: inDays(400) }).eq('id', reqOwn);
   check('buyer cannot edit a sent request', !!r.error, r.error?.message ?? 'updated');
   r = await adm.from('availability_requests').update({ stage: 'booking_in_progress' }).eq('id', reqOwn);

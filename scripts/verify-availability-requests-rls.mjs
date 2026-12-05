@@ -157,8 +157,10 @@ async function verify() {
   check('O1 changes O2\'s quote', 'deny', !one(o1Edits2), describe(o1Edits2));
   const xEdits = await x.from('availability_responses').update({ quoted_rate: 1 }).eq('id', o1Id).select('id');
   check('X changes a quote', 'deny', !one(xEdits), describe(xEdits));
-  const o1Own = await o1.from('availability_responses').update({ quoted_rate: 260000 }).eq('id', o1Id).select('quoted_rate');
-  check('O1 revises its own quote', 'allow', one(o1Own) && Number(o1Own.data[0].quoted_rate) === 260000, describe(o1Own));
+  const o1Own = await o1.from('availability_responses').update({ quoted_rate: 260000 }).eq('id', o1Id).select('quoted_rate, request_id, board_id');
+  // Since 061 the price moves to request_owner_prices (private) and the reply keeps none.
+  const o1Price = one(o1Own) ? (await admin.from('request_owner_prices').select('owner_net_monthly').eq('request_id', o1Own.data[0].request_id).eq('board_id', o1Own.data[0].board_id).order('recorded_at', { ascending: false }).limit(1)).data?.[0]?.owner_net_monthly : null;
+  check('O1 revises its own quote (price recorded privately)', 'allow', one(o1Own) && o1Own.data[0].quoted_rate === null && Number(o1Price) === 260000, `${describe(o1Own)} private=${o1Price}`);
 
   // ── Accepting: becomes a booking on A's campaign ──
   const booking = await a.from('bookings').insert({ campaign_id: state.campaignId, board_id: B.o1Billboard, offered_rate: 260000, status: 'pending', start_date: '2027-01-01', end_date: '2027-03-31', duration_months: 3 }).select('id');

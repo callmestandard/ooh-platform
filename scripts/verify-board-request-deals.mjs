@@ -86,7 +86,8 @@ async function verify() {
   check('buyer can choose Negotiate', !r.error && !!bNeg, r.error?.message);
   check('stage → negotiating', (await reqRow(rNeg)).stage === 'negotiating');
   const bk = await bookingRow(bNeg);
-  check('booking opened at the quoted rate', bk.status === 'negotiating' && Number(bk.offered_rate) === 5000000, JSON.stringify(bk));
+  // Since 061 the owner's price is private: the buyer's negotiation opens without it.
+  check('booking opened without the owner\'s private price', bk.status === 'negotiating' && bk.offered_rate === null, JSON.stringify(bk));
   const camp = must(await admin.from('campaigns').select('agency_id, request_id').eq('id', bk.campaign_id).single(), 'campaign');
   check('booking sits on a hidden campaign tied to the request', camp.agency_id === A.id && camp.request_id === rNeg, JSON.stringify(camp));
   const visible = (await a.from('campaigns').select('id').eq('agency_id', A.id).is('request_id', null)).data ?? [];
@@ -126,12 +127,13 @@ async function verify() {
   r = await a.rpc('answer_board_quote', { p_request_id: rNeg, p_accept: true });
   check('accepting twice is refused', !!r.error, r.error?.message ?? 'accepted again');
 
-  // ── Accept straight away ──
+  // ── The owner's own price can't be accepted directly (061) ──
+  // Buyers accept our quotation (selling price), never the owner's net rate.
   const rDir = await request(B.direct);
   must(await reply(rDir, B.direct, { available: true, quoted_rate: 3000000 }), 'direct reply');
   r = await a.rpc('answer_board_quote', { p_request_id: rDir, p_accept: true });
-  const dir = r.data ? await bookingRow(r.data) : null;
-  check('buyer can accept a quote straight away', !r.error && dir?.status === 'agreed' && Number(dir?.agreed_rate) === 3000000 && (await reqRow(rDir)).stage === 'accepted', r.error?.message ?? JSON.stringify(dir));
+  const dirStage = (await reqRow(rDir)).stage;
+  check('buyer cannot accept the owner\'s private price before our quotation', !!r.error && dirStage === 'owner_responded', r.error?.message ?? `accepted, stage ${dirStage}`);
 
   // ── No price yet → negotiate, then withdraw ──
   const rNo = await request(B.noprice);

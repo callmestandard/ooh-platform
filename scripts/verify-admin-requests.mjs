@@ -56,6 +56,8 @@ async function verify() {
   const out = [];
   const check = (name, ok, detail = '') => out.push({ result: ok ? 'PASS' : 'FAIL', check: name, detail: String(detail ?? '').slice(0, 90) });
   const reqRow = async id => must(await admin.from('availability_requests').select('stage, status').eq('id', id).single(), 'request read');
+  // The owner's latest price for a request (private since 061; service role reads it).
+  const ownerPrice = async id => (must(await admin.from('request_owner_prices').select('owner_net_monthly').eq('request_id', id).order('recorded_at', { ascending: false }).limit(1), 'owner price')[0]?.owner_net_monthly ?? null);
   const bookingStatus = async id => must(await admin.from('bookings').select('status').eq('id', id).single(), 'booking read').status;
 
   const a = await as(A), o = await as(O), c = await as(C), adm = await as(ADM);
@@ -69,7 +71,8 @@ async function verify() {
   const rOwned = await request(B.owned);
   must(await o.from('availability_responses').insert({ request_id: rOwned, owner_id: O.id, board_id: B.owned, available: true, quoted_rate: 4000000 }), 'owner reply');
   let r = await a.from('availability_responses').update({ quoted_rate: 1 }).eq('request_id', rOwned);
-  const rate = must(await admin.from('availability_responses').select('quoted_rate').eq('request_id', rOwned).single(), 'rate').quoted_rate;
+  // Since 061 the owner's price lives in request_owner_prices (private), not on the reply.
+  const rate = await ownerPrice(rOwned);
   check('buyer cannot rewrite the owner\'s price', !!r.error && Number(rate) === 4000000, r.error?.message ?? `rate now ${rate}`);
   r = await o.from('availability_responses').update({ quoted_rate: 3800000 }).eq('request_id', rOwned);
   check('owner can still edit their own reply', !r.error, r.error?.message);
@@ -86,11 +89,13 @@ async function verify() {
   // ── Admin answers for an owner who isn't on the platform ──
   r = await adm.rpc('admin_answer_board_request', answerArgs(rUn));
   check('admin can answer for an owner not on the platform', !r.error, r.error?.message);
-  check('stage → quote_received', (await reqRow(rUn)).stage === 'quote_received');
+  // 061: the request waits for our quotation ("owner responded"); the buyer never sees the owner's price.
+  check('stage → owner_responded (waits for our quotation)', (await reqRow(rUn)).stage === 'owner_responded', (await reqRow(rUn)).stage);
   const seen = (await a.from('availability_responses').select('quoted_rate, conditions, answered_by_admin').eq('request_id', rUn)).data ?? [];
-  check('buyer sees the reply, marked as entered by our team', seen.length === 1 && Number(seen[0].quoted_rate) === 2500000 && seen[0].answered_by_admin === true, JSON.stringify(seen));
-  const bn = must(await admin.from('notifications').select('title').eq('recipient_user_id', A.id).like('title', `Quote received for [${TAG}] unowned%`), 'buyer note');
-  check('buyer is notified of the quote', bn.length === 1, `${bn.length}`);
+  check('buyer sees the reply, marked as entered by our team, without the owner\'s price', seen.length === 1 && seen[0].quoted_rate === null && seen[0].answered_by_admin === true && seen[0].conditions === 'flighting extra', JSON.stringify(seen));
+  check('the owner\'s price is recorded privately', Number(await ownerPrice(rUn)) === 2500000, String(await ownerPrice(rUn)));
+  const bn = must(await admin.from('notifications').select('title, body').eq('recipient_user_id', A.id).like('title', `[${TAG}] unowned% is available`), 'buyer note');
+  check('buyer is told the board is available, with no price', bn.length === 1 && !/₦/.test(`${bn[0].title} ${bn[0].body}`), JSON.stringify(bn));
   r = await adm.rpc('admin_answer_board_request', answerArgs(rUn, { p_rate: -5 }));
   check('admin answer rejects a negative price', !!r.error, r.error?.message ?? 'answered');
 

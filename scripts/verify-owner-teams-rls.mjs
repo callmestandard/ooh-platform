@@ -91,8 +91,11 @@ async function verify() {
   const floorsSeen = async cl => rows(await cl.from('board_rate_floors').select('board_id').in('board_id', aBoards)).length;
 
   section('Rates never sit on the public boards row');
-  const pub = must(await anon.from('boards').select('id, asking_rate, rate_card').in('id', [...aBoards, B.B1]), 'public boards');
-  check('anonymous read of boards returns no rate', 'deny', pub.length === 4 && pub.every(b => b.asking_rate === null && b.rate_card === null), `${pub.length} boards, ${pub.filter(b => b.asking_rate !== null).length} with a rate`);
+  // Since 060 the rate_card column isn't readable by visitors at all (stronger than empty).
+  const pub = must(await anon.from('boards').select('id, asking_rate').in('id', [...aBoards, B.B1]), 'public boards');
+  check('anonymous read of boards returns no rate', 'deny', pub.length === 4 && pub.every(b => b.asking_rate === null), `${pub.length} boards, ${pub.filter(b => b.asking_rate !== null).length} with a rate`);
+  const card = await anon.from('boards').select('rate_card').in('id', [...aBoards, B.B1]);
+  check('anonymous visitor cannot read the rate_card column', 'deny', !!card.error || (card.data ?? []).every(b => b.rate_card === null), card.error?.message ?? 'readable');
   const moved = must(await admin.from('board_rates').select('board_id, gross_monthly_rate').in('board_id', aBoards), 'moved');
   check('rates entered on boards were moved to the private table', 'allow', moved.length === 3, moved.map(r => r.gross_monthly_rate).sort().join(', '));
 
@@ -243,7 +246,13 @@ async function verify() {
     check('route: response carries no rate, floor or owner id', 'deny', !/500000|max_discount|owner_id|assigned_marketer/.test(leaked), 'none found');
     const v2 = await get(ownerTok);
     const r2 = Object.fromEntries((v2.body.boards ?? []).map(b => [b.id, b.rate]));
-    check('route: approved-agencies board shows no rate; all-verified board shows its rate', 'allow', r2[B.A2] === null && Number(r2[B.A3]) === 700000, `A2: ${r2[B.A2] ?? 'Contact for rate'}, A3: ${r2[B.A3]}`);
+    // While buyers see "Price on request" (SHOW_PRICES = false in src/lib/mvp.ts), share links carry no rate at all.
+    const pricesShown = /SHOW_PRICES\s*=\s*true/.test(readFileSync('src/lib/mvp.ts', 'utf8'));
+    if (pricesShown) {
+      check('route: approved-agencies board shows no rate; all-verified board shows its rate', 'allow', r2[B.A2] === null && Number(r2[B.A3]) === 700000, `A2: ${r2[B.A2] ?? 'Contact for rate'}, A3: ${r2[B.A3]}`);
+    } else {
+      check('route: with prices hidden, no board on a share link shows a rate', 'deny', r2[B.A2] == null && r2[B.A3] == null, `A2: ${r2[B.A2] ?? 'none'}, A3: ${r2[B.A3] ?? 'none'}`);
+    }
     const opened = must(await admin.from('board_share_links').select('open_count, last_opened_at').eq('id', mine.data[0].id).single(), 'opened');
     check('route: the open was counted', 'allow', opened.open_count === 1 && !!opened.last_opened_at, `open_count ${opened.open_count}`);
     const req = await fetch(`${appUrl}/api/share/${tok}/request`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ boardId: B.A1, name: 'QA Buyer', contact: '0800 000 0000', company: 'QA Brand' }) });

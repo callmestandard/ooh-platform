@@ -130,7 +130,10 @@ async function verify() {
   r = await adm.rpc('admin_send_owner_reply', { p_request_id: q1, p_rate: 1_350_000 });
   check('admin sends it on with a corrected price', !r.error, r.error?.message);
   resp = must(await B.from('availability_responses').select('quoted_rate, available, conditions').eq('request_id', q1), 'buyer reply');
-  check('buyer now sees the checked price', resp.length === 1 && Number(resp[0].quoted_rate) === 1_350_000 && resp[0].conditions === 'Print not included', JSON.stringify(resp));
+  // Since 061 the buyer sees the reply but never the owner's price; the corrected price is kept privately.
+  check('buyer sees the reply, without the owner\'s price', resp.length === 1 && resp[0].quoted_rate === null && resp[0].available === true && resp[0].conditions === 'Print not included', JSON.stringify(resp));
+  const priv = (await admin.from('request_owner_prices').select('owner_net_monthly, source').eq('request_id', q1).order('recorded_at', { ascending: false }).limit(1)).data ?? [];
+  check('the corrected price is recorded privately', Number(priv[0]?.owner_net_monthly) === 1_350_000 && priv[0]?.source === 'owner_link', JSON.stringify(priv));
   r = await anon.rpc('owner_link_reply', { p_token: t1, p_request_id: q1, p_available: false, p_rate: null, p_from: null, p_to: null, p_conditions: '', p_note: '' });
   check('owner cannot change an answer already sent', !!r.error, r.error?.message ?? 'allowed');
 
