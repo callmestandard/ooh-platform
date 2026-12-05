@@ -1,4 +1,7 @@
-const CACHE = 'ooh-v1';
+// v2: v1 cached every GET forever, map tiles included. Bumping the name
+// makes the activate step below delete that old cache.
+const CACHE = 'ooh-v2';
+const DEV = ['localhost', '127.0.0.1', '[::1]'].includes(self.location.hostname);
 
 const PRECACHE = [
   '/',
@@ -15,7 +18,8 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys().then(keys =>
-      Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))
+      // Only our own old caches; others (e.g. Mapbox's 'mapbox-tiles') aren't ours.
+      Promise.all(keys.filter(k => k.startsWith('ooh-') && k !== CACHE).map(k => caches.delete(k)))
     ).then(() => self.clients.claim())
   );
 });
@@ -38,7 +42,12 @@ self.addEventListener('fetch', e => {
     return;
   }
 
-  // Static assets: cache-first
+  // Cache-first only for Next.js build files: their names carry a content
+  // hash, so a cached copy is never out of date. Everything else (map tiles,
+  // photos, files in /public) goes to the network as normal. In development
+  // the names don't change between edits, so nothing is cached there.
+  if (DEV || url.origin !== self.location.origin || !url.pathname.startsWith('/_next/static/')) return;
+
   e.respondWith(
     caches.match(e.request).then(cached => {
       if (cached) return cached;
