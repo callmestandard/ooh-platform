@@ -50,6 +50,44 @@ type AdminImport = {
   verification: 'pending' | 'verified';
 };
 
+/**
+ * Insert boards so that one bad row never loses the others. The whole batch is
+ * tried in one go (fast path); if the database rejects it, each row is tried on
+ * its own. Returns, in the order sent, the new id or null, and the reason for
+ * every row that was not saved (by its position in `payload`).
+ */
+async function insertEach(payload: Record<string, unknown>[]): Promise<{ ids: (string | null)[]; failed: { index: number; error: string }[] }> {
+  const { data, error } = await supabaseAdmin.from('boards').insert(payload).select('id');
+  if (!error && data && data.length === payload.length) {
+    return { ids: data.map(d => d.id as string), failed: [] };
+  }
+  if (error) console.error('[import-boards] batch rejected, saving row by row:', error.message);
+  const ids: (string | null)[] = [];
+  const failed: { index: number; error: string }[] = [];
+  for (let i = 0; i < payload.length; i++) {
+    const { data: one, error: oneError } = await supabaseAdmin.from('boards').insert(payload[i]).select('id').single();
+    if (oneError || !one) {
+      ids.push(null);
+      failed.push({ index: i, error: friendlyDbError(oneError?.message) });
+    } else {
+      ids.push(one.id as string);
+    }
+  }
+  return { ids, failed };
+}
+
+/** Database messages in words an owner can act on. */
+function friendlyDbError(msg?: string): string {
+  if (!msg) return 'the server could not save this board';
+  if (/format/i.test(msg) && /check|enum|invalid input/i.test(msg)) return 'board type is not one we recognise';
+  if (/latitude|longitude/i.test(msg)) return 'the GPS position is not valid';
+  if (/invalid input syntax for type (double|numeric|integer|real|bigint)/i.test(msg)) return 'a number field (size, faces, rate or GPS) contains text';
+  if (/invalid input syntax for type date/i.test(msg)) return 'a date is not in a format we can read';
+  if (/value too long/i.test(msg)) return 'one of the fields is too long';
+  if (/null value/i.test(msg)) return 'a required field is empty';
+  return msg.slice(0, 160);
+}
+
 /** A re-uploaded board that replaces the details of one already listed. */
 type UpdateRow = { id: string; row: InsertRow };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -117,13 +155,12 @@ export async function POST(req: NextRequest) {
       last_verified_at: approved ? new Date().toISOString() : null,
     }));
 
-    const { data, error } = await supabaseAdmin.from('boards').insert(payload).select('id');
-    if (error) {
-      console.error('[import-boards]', error);
-      return NextResponse.json({ inserted: 0, ...updated, error: error.message }, { status: 500 });
+    const { ids, failed } = await insertEach(payload);
+    const inserted = ids.filter(Boolean).length;
+    if (!inserted && failed.length) {
+      return NextResponse.json({ inserted: 0, ...updated, failedRows: failed, error: failed[0].error }, { status: 500 });
     }
-
-    return NextResponse.json({ inserted: data?.length ?? 0, ...updated });
+    return NextResponse.json({ inserted, ...updated, ...(failed.length ? { failedRows: failed } : {}) });
   } catch (err) {
     console.error('[import-boards]', err);
     return NextResponse.json({ error: 'Server error' }, { status: 500 });
@@ -186,12 +223,13 @@ async function adminImport(uid: string, rows: InsertRow[], admin: AdminImport) {
     verification_status: admin.verification,
     last_verified_at: admin.verification === 'verified' ? new Date().toISOString() : null,
   }));
-  const { data, error } = await supabaseAdmin.from('boards').insert(payload).select('id');
-  if (error) {
-    console.error('[import-boards admin]', error);
-    return NextResponse.json({ inserted: 0, error: error.message }, { status: 500 });
+  const { ids: idsInOrder, failed } = await insertEach(payload);
+  if (!idsInOrder.some(Boolean) && failed.length) {
+    return NextResponse.json({ inserted: 0, failedRows: failed, error: failed[0].error }, { status: 500 });
   }
-  const ids = (data ?? []).map(d => d.id as string);
+  // Keep each saved id beside the row it came from (some rows may have failed).
+  const saved = idsInOrder.map((id, i) => ({ id, row: rows[i] })).filter((s): s is { id: string; row: InsertRow } => !!s.id);
+  const ids = saved.map(s => s.id);
   // Remember who owns boards whose owner has no account yet (admins only see this).
   const ownerName = ownerId ? '' : String(admin.ownerName ?? '').trim().slice(0, 200);
   if (ownerName && ids.length) {
@@ -200,10 +238,10 @@ async function adminImport(uid: string, rows: InsertRow[], admin: AdminImport) {
     );
     if (nameError) console.error('[import-boards admin] owner name', nameError);
   }
-  // The brand on each board now (admins only, migration 049). Rows come back in insert order.
-  const brands = ids.map((id, i) => {
-    const brand = String(rows[i]?.current_brand ?? '').trim().slice(0, 120) || null;
-    const end = String(rows[i]?.brand_ends_on ?? '').trim();
+  // The brand on each board now (admins only, migration 049).
+  const brands = saved.map(({ id, row }) => {
+    const brand = String(row?.current_brand ?? '').trim().slice(0, 120) || null;
+    const end = String(row?.brand_ends_on ?? '').trim();
     const endsOn = /^\d{4}-\d{2}-\d{2}$/.test(end) && !Number.isNaN(Date.parse(end)) ? end : null;
     return brand || endsOn ? { board_id: id, brand, ends_on: endsOn, updated_by: uid, updated_at: new Date().toISOString() } : null;
   }).filter(Boolean);
@@ -216,7 +254,7 @@ async function adminImport(uid: string, rows: InsertRow[], admin: AdminImport) {
   if (key && ids.length) {
     // One entry per name+phone, keeping the first valid email given for it.
     const byContact = new Map<string, { contact_name: string; contact_phone: string; email: string | null }>();
-    for (const r of rows) {
+    for (const { row: r } of saved) {
       const c = cleanContact(r.contact_name, r.contact_phone);
       const email = cleanEmail(r.contact_email);
       if (!c.contact_name && !c.contact_phone && !email) continue;
@@ -237,7 +275,7 @@ async function adminImport(uid: string, rows: InsertRow[], admin: AdminImport) {
       if (contactError) console.error('[import-boards admin] sales contacts', contactError);
     }
   }
-  return NextResponse.json({ inserted: ids.length, ids });
+  return NextResponse.json({ inserted: ids.length, ids, ...(failed.length ? { failedRows: failed } : {}) });
 }
 
 /**

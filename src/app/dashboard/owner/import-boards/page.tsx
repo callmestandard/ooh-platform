@@ -894,9 +894,20 @@ export default function ImportBoardsPage() {
         inserted += data.inserted ?? 0;
         updated += data.updated ?? 0;
         // A rejected batch is reported row by row, not swallowed.
+        // The server saves rows one by one when a batch is rejected, and says
+        // which new rows failed (by position in `batch`) and why.
         const failedIds = new Set<string>(data.updateFailed ?? []);
-        const notSaved = (r: ImportRow) => !res.ok || (isUpdate(r) ? failedIds.has(r.match!.id) : batch.length > 0 && !data.inserted);
-        skipped.push(...batchRows.filter(notSaved).map(r => ({ ...r, issues: [...r.issues, `Not saved — ${data.error ?? 'the server rejected this batch'}`] })));
+        const newRows = batchRows.filter(r => !isUpdate(r));
+        const rowError = new Map<ImportRow, string>();
+        const perRow = Array.isArray(data.failedRows) ? (data.failedRows as { index: number; error: string }[]) : null;
+        if (perRow) perRow.forEach(f => { const r = newRows[f.index]; if (r) rowError.set(r, f.error); });
+        const reason = (r: ImportRow): string | null => {
+          if (isUpdate(r)) return failedIds.has(r.match!.id) || (!res.ok && !data.updated) ? (data.error ?? 'the server rejected this update') : null;
+          if (perRow) return rowError.get(r) ?? null;
+          // Older server reply or an outage: nothing in this batch was saved.
+          return !res.ok || (batch.length > 0 && !data.inserted) ? (data.error ?? 'the server rejected this batch') : null;
+        };
+        skipped.push(...batchRows.flatMap(r => { const why = reason(r); return why ? [{ ...r, issues: [...r.issues, `Not saved — ${why}`] }] : []; }));
       } catch {
         skipped.push(...batchRows.map(r => ({ ...r, issues: [...r.issues, 'Not saved — connection problem, try importing these rows again'] })));
       }
@@ -911,13 +922,15 @@ export default function ImportBoardsPage() {
 
   function downloadSkipReport() {
     if (!publishResult) return;
+    const cell = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
     const lines = [
-      'Row,Name,City,Format,Rate,Reason',
+      'Row,Name,Address,City,Format,Rate,Reason',
       ...publishResult.skipped.map(r =>
-        [r.row_no, `"${r.name}"`, `"${r.city}"`, r.format, r.asking_rate ?? '', `"${r.issues.join('; ')}"`].join(',')
+        [r.row_no, r.name, r.address, r.city, r.format, r.asking_rate ?? '', r.issues.join('; ')].map(cell).join(',')
       ),
     ];
-    const blob = new Blob([lines.join('\n')], { type: 'text/csv' });
+    // BOM so Excel opens ₦ and accented names correctly.
+    const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a'); a.href = url;
     a.download = 'import-skip-report.csv'; document.body.appendChild(a); a.click();
