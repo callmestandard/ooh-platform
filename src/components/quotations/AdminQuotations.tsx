@@ -217,6 +217,10 @@ export function QuoteCard({ q, onEdit, onChanged, showRequestLink }: { q: AdminQ
   );
 }
 
+// The business's standard margin: every new board line starts at this markup
+// so a quote never goes out at the owner's price by accident. Editable per line.
+const DEFAULT_MARKUP_PERCENT = 30;
+
 function QuotationEditor({ r, siblings, ownerPrices, quote, onClose, onSaved }: {
   r: QuoteRequest; siblings: QuoteRequest[]; ownerPrices: Record<string, number>; quote: AdminQuote | null;
   onClose: () => void; onSaved: () => Promise<void>;
@@ -228,7 +232,7 @@ function QuotationEditor({ r, siblings, ownerPrices, quote, onClose, onSaved }: 
       kind: 'board', board_id: x.board_id, request_id: x.id,
       description: [x.board?.name, [x.board?.area, x.board?.city].filter(Boolean).join(', ')].filter(Boolean).join(' — ') || 'Board',
       start_date: from, end_date: to, months: monthsBetween(from, to),
-      owner_net_monthly: ownerPrices[x.id] ?? null, pricing_mode: 'markup_percent', pricing_value: null, amount: null, cost: null,
+      owner_net_monthly: ownerPrices[x.id] ?? null, pricing_mode: 'markup_percent', pricing_value: DEFAULT_MARKUP_PERCENT, amount: null, cost: null,
     };
   };
   const [settings, setSettings] = useState<Settings | null>(null);
@@ -320,7 +324,7 @@ function QuotationEditor({ r, siblings, ownerPrices, quote, onClose, onSaved }: 
                 <label className="int">Owner&rsquo;s price /month <em>internal</em>
                   <input type="number" min={0} className="aq-in" value={l.owner_net_monthly ?? ''} onChange={e => set(i, { owner_net_monthly: num(e.target.value) })} placeholder="₦" /></label>
                 <label>Pricing
-                  <select className="aq-in" value={l.pricing_mode ?? 'markup_percent'} onChange={e => set(i, { pricing_mode: e.target.value as PricingMode, pricing_value: null })}>
+                  <select className="aq-in" value={l.pricing_mode ?? 'markup_percent'} onChange={e => set(i, { pricing_mode: e.target.value as PricingMode, pricing_value: e.target.value === 'markup_percent' ? DEFAULT_MARKUP_PERCENT : null })}>
                     {PRICING_MODES.map(m => <option key={m.value} value={m.value} title={m.hint}>{m.label}</option>)}
                   </select></label>
                 <label>{l.pricing_mode === 'manual' ? 'Selling price /month' : l.pricing_mode === 'markup_fixed' ? 'Markup ₦ /month' : l.pricing_mode === 'commission' ? 'Commission %' : 'Markup %'}
