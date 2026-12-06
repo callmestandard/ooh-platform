@@ -12,10 +12,22 @@ import { BuyerQuotationCard, BQ_CSS, loadMyQuotations } from '@/components/quota
 import type { BuyerQuotation } from '@/lib/quotations';
 import BuyerBookings from '@/components/campaigns/BuyerBookings';
 
-type Filter = 'active' | 'closed' | 'all';
+// Filters along the top. "In talks" is what the old Negotiations list showed
+// (/dashboard/agency/negotiations now opens it via ?show=talks).
+type Filter = 'all' | 'move' | 'waiting' | 'talks' | 'booked' | 'closed';
+const FILTERS: Filter[] = ['all', 'move', 'waiting', 'talks', 'booked', 'closed'];
+const FILTER_LABEL: Record<Filter, string> = { all: 'All', move: 'Your move', waiting: 'Waiting', talks: 'In talks', booked: 'Booked', closed: 'Closed' };
+const IN_TALKS: RequestStage[] = ['negotiating', 'accepted', 'booking_in_progress'];
 const DONE: RequestStage[] = ['confirmed', 'cancelled', 'unavailable'];
 const DEAL_STAGES: RequestStage[] = ['negotiating', 'accepted', 'booking_in_progress', 'confirmed'];
 const YOUR_MOVE: RequestStage[] = ['quote_received', 'negotiating'];
+const inFilter = (f: Filter, st: RequestStage) =>
+  f === 'all' ? true
+  : f === 'move' ? YOUR_MOVE.includes(st)
+  : f === 'talks' ? IN_TALKS.includes(st)
+  : f === 'booked' ? st === 'confirmed'
+  : f === 'closed' ? st === 'cancelled' || st === 'unavailable'
+  : !DONE.includes(st) && !YOUR_MOVE.includes(st) && !IN_TALKS.includes(st);
 
 /** The quotation to show on a request: an open or accepted one, else the latest. */
 const quoteFor = (quotes: BuyerQuotation[], id: string) => {
@@ -32,7 +44,12 @@ export default function MyRequestsPage() {
   const [quotes, setQuotes] = useState<BuyerQuotation[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [filter, setFilter] = useState<Filter>('active');
+  // ?show=talks (and the other filter names) opens that view until the
+  // buyer picks another. Read on every render: after a redirect the address
+  // updates a moment after the page first draws.
+  const [picked, setFilter] = useState<Filter | null>(null);
+  const urlShow = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('show') as Filter | null;
+  const filter: Filter = picked ?? (urlShow && FILTERS.includes(urlShow) ? urlShow : 'all');
   const [busy, setBusy] = useState<string | null>(null);
 
   async function refresh() {
@@ -48,6 +65,7 @@ export default function MyRequestsPage() {
     (async () => { await refresh(); })();
   }, [role]);
 
+
   async function cancel(r: BoardRequest) {
     setBusy(r.id);
     const { error } = await cancelBoardRequest(r.id);
@@ -61,10 +79,10 @@ export default function MyRequestsPage() {
   }
 
   const active = requests.filter(r => !DONE.includes(r.stage));
-  const closed = requests.filter(r => DONE.includes(r.stage));
   const yourMove = requests.filter(r => YOUR_MOVE.includes(r.stage)).length;
   const waiting = active.length - yourMove;
-  const shown = (filter === 'active' ? active : filter === 'closed' ? closed : requests)
+  const countIn = (f: Filter) => requests.filter(r => inFilter(f, r.stage)).length;
+  const shown = requests.filter(r => inFilter(filter, r.stage))
     .map((r, i) => ({ r, i })).sort((a, b) => order(a.r) - order(b.r) || a.i - b.i).map(x => x.r);
 
   return (
@@ -91,10 +109,10 @@ export default function MyRequestsPage() {
       <BuyerBookings />
 
       {requests.length > 0 && (
-        <div className="mr-tabs" role="tablist">
-          {([['active', 'Open', active.length], ['closed', 'Closed', closed.length], ['all', 'All', requests.length]] as const).map(([k, text, n]) => (
-            <button key={k} role="tab" aria-selected={filter === k} className={filter === k ? 'on' : ''} onClick={() => setFilter(k)}>
-              {text}<span>{n}</span>
+        <div className="mr-tabs" role="group" aria-label="Show">
+          {FILTERS.filter(k => k === 'all' || k === filter || countIn(k) > 0).map(k => (
+            <button key={k} type="button" aria-pressed={filter === k} className={filter === k ? 'on' : ''} onClick={() => setFilter(k)}>
+              {FILTER_LABEL[k]}<span>{countIn(k)}</span>
             </button>
           ))}
         </div>
@@ -109,7 +127,7 @@ export default function MyRequestsPage() {
           <div className="mr-empty-ico">
             <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
           </div>
-          <h2>{requests.length === 0 ? 'No requests yet' : filter === 'closed' ? 'Nothing closed yet' : 'No open requests'}</h2>
+          <h2>{requests.length === 0 ? 'No requests yet' : `Nothing under “${FILTER_LABEL[filter]}” right now`}</h2>
           <p>Find a board you like and press <b>Request this location</b>. We check availability and send you a quotation.</p>
           <div className="mr-empty-j"><Journey active={0} /></div>
           <a href="/marketplace" className="mr-btn mr-primary">Browse boards</a>
@@ -214,7 +232,7 @@ export default function MyRequestsPage() {
         @keyframes mrPulse { 0%,100% { box-shadow: 0 0 0 0 rgba(27,79,138,.45); } 60% { box-shadow: 0 0 0 6px rgba(27,79,138,0); } }
         .mr-new { display: inline-flex; align-items: center; gap: 7px; padding: 10px 16px; border-radius: 10px; background: #0F172A; color: #fff; font-size: 0.8125rem; font-weight: 700; text-decoration: none; transition: background .15s; }
         .mr-new:hover { background: #1E293B; }
-        .mr-tabs { display: inline-flex; gap: 2px; padding: 3px; border-radius: 11px; background: #F1F5F9; margin-bottom: 16px; }
+        .mr-tabs { display: inline-flex; flex-wrap: wrap; max-width: 100%; gap: 2px; padding: 3px; border-radius: 11px; background: #F1F5F9; margin-bottom: 16px; }
         .mr-tabs button { display: inline-flex; align-items: center; gap: 7px; padding: 7px 14px; border: none; border-radius: 8px; background: none; color: #64748B; font-family: inherit; font-weight: 600; font-size: 0.8125rem; line-height: 1; cursor: pointer; transition: all .15s; }
         .mr-tabs button span { font-size: 0.6875rem; padding: 2px 6px; border-radius: 6px; background: rgba(15,23,42,.06); }
         .mr-tabs button.on { background: #fff; color: #0F172A; box-shadow: 0 1px 3px rgba(15,23,42,.1); }

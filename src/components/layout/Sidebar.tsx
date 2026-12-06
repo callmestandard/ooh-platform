@@ -4,7 +4,9 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import type { DemoRole } from "@/lib/constants";
 import NotificationBell from "./NotificationBell";
-import { MVP_MODE } from "@/lib/mvp";
+import { MVP_MODE, roleHome } from "@/lib/mvp";
+import { useShortlist } from "@/lib/shortlist";
+import type { NavCounts } from "@/lib/nav-counts";
 
 type NavItem = {
   id: string;
@@ -146,18 +148,108 @@ const navByRole: Record<DemoRole, NavItem[]> = {
   marketer: marketerNav,
 };
 
-// MVP launch mode: only the marketplace loop (see src/lib/mvp.ts).
-function pick(nav: NavItem[], ids: string[], overrides: Record<string, Partial<NavItem>> = {}): NavItem[] {
-  return ids.flatMap(id => {
-    const item = nav.find(i => i.id === id);
-    return item ? [{ ...item, ...overrides[id] }] : [];
-  });
-}
-const mvpNavByRole: Partial<Record<DemoRole, NavItem[]>> = {
-  agency: pick(agencyNav, ["marketplace", "requests", "negotiations", "settings"], { marketplace: { path: "/marketplace" } }),
-  owner:  pick(ownerNav, ["my-boards", "post-board", "import-boards", "availability-requests", "negotiations", "claim-boards", "settings"], { "availability-requests": { label: "Requests" } }),
-  admin:  pick(adminNav, ["overview", "requests", "quotations", "campaigns", "checking", "owners", "launch", "health", "claims", "inventory", "add-board", "import", "users", "settings"]),
+// MVP launch mode (src/lib/mvp.ts): short menus built around what needs
+// doing. One main action button, the pages people use every week (with a
+// count of what is waiting), and Settings at the bottom. Every page keeps
+// its address; only the menus change.
+type MenuItem = NavItem & {
+  /** Which number from useNavCounts (or the shortlist) shows beside it. */
+  count?: keyof NavCounts | 'shortlist';
+  /** Other paths that count as this item (e.g. a deal opened from a request). */
+  also?: string[];
 };
+type Menu = {
+  action?: MenuItem;
+  sections: { title?: string; items: MenuItem[] }[];
+  footer: MenuItem[];
+  /** Phone bottom bar: item ids in order ("action" = the action button). None = no bar. */
+  tabs?: string[];
+};
+
+const ICON = {
+  inbox: "M22 12h-6l-2 3h-4l-2-3H2 M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z",
+  board: "M3 4h18v11H3z M8 15v5 M16 15v5",
+  chat: "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z",
+  plus: "M12 5v14 M5 12h14",
+  search: "M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z M21 21l-4.35-4.35",
+  star: "M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z",
+};
+const item = (id: string, label: string, path: string, icon: string, extra: Partial<MenuItem> = {}): MenuItem =>
+  ({ id, label, path, icon: <Icon path={icon} />, ...extra });
+const byId = (nav: NavItem[], id: string, extra: Partial<MenuItem> = {}): MenuItem => ({ ...nav.find(i => i.id === id)!, ...extra });
+const SETTINGS = byId(agencyNav, "settings");
+
+const mvpMenus: Partial<Record<DemoRole, Menu>> = {
+  owner: {
+    action: item("add", "Add boards", "/dashboard/owner/add-boards", ICON.plus, {
+      also: ["/dashboard/owner/post-board", "/dashboard/owner/import-boards", "/dashboard/owner/claim-boards"],
+    }),
+    sections: [{ items: [
+      item("requests", "Requests", "/dashboard/owner/availability-requests", ICON.inbox, { count: "ownerRequests" }),
+      item("my-boards", "My boards", "/dashboard/owner", ICON.board),
+      item("deals", "Deals", "/dashboard/owner/negotiations", ICON.chat),
+    ] }],
+    footer: [SETTINGS],
+    tabs: ["requests", "my-boards", "action", "deals"],
+  },
+  agency: {
+    action: item("find", "Find boards", "/marketplace", ICON.search),
+    sections: [{ items: [
+      item("requests", "My requests", "/dashboard/agency/requests", ICON.inbox, { count: "buyerYourMove", also: ["/dashboard/agency/negotiations"] }),
+      item("shortlist", "Shortlist", "/shortlist", ICON.star, { count: "shortlist" }),
+    ] }],
+    footer: [SETTINGS],
+    tabs: ["action", "requests", "shortlist"],
+  },
+  admin: {
+    action: item("add", "Add boards", "/dashboard/admin/add-boards", ICON.plus, {
+      also: ["/dashboard/admin/post-board", "/dashboard/admin/import-boards"],
+    }),
+    sections: [
+      { title: "To do", items: [
+        byId(adminNav, "requests", { count: "adminRequests" }),
+        byId(adminNav, "quotations", { count: "adminQuotations" }),
+        byId(adminNav, "campaigns"),
+        byId(adminNav, "checking", { count: "adminChecking" }),
+        byId(adminNav, "claims", { count: "adminClaims" }),
+      ] },
+      { title: "Boards", items: [
+        byId(adminNav, "inventory", { label: "All boards" }),
+        byId(adminNav, "owners"),
+        byId(adminNav, "launch"),
+      ] },
+      { title: "Platform", items: [
+        byId(adminNav, "overview"),
+        byId(adminNav, "users"),
+        byId(adminNav, "health"),
+      ] },
+    ],
+    footer: [SETTINGS],
+  },
+};
+
+/** The launch menu for a role, or null outside MVP mode / for other roles. */
+export function mvpMenu(role: DemoRole): Menu | null {
+  return (MVP_MODE && mvpMenus[role]) || null;
+}
+
+/** Is this menu item the page being shown? */
+export function isItemActive(item: MenuItem, role: DemoRole, pathname: string, currentTab: string | null) {
+  if (item.also?.some(p => pathname.startsWith(p))) return true;
+  const [itemPath, itemQuery] = item.path.split('?');
+  // Tab-based item (has query string) — match both path and tab param
+  if (itemQuery) return pathname === itemPath && currentTab === new URLSearchParams(itemQuery).get('tab');
+  // Role root item (e.g. /dashboard/owner) — active only when no tab is active
+  if (itemPath === `/dashboard/${role}`) return pathname === itemPath && !currentTab;
+  // Sub-page (e.g. /dashboard/agency/campaigns) — startsWith match
+  return pathname.startsWith(itemPath);
+}
+
+/** The number to show beside a menu item; null when there is nothing waiting. */
+function countOf(item: MenuItem, counts: NavCounts, shortlist: number): number | null {
+  const c = item.count === 'shortlist' ? shortlist : item.count ? counts[item.count] : undefined;
+  return c ? c : null;
+}
 
 type Props = {
   role: DemoRole;
@@ -166,31 +258,70 @@ type Props = {
   onLogout: () => void;
   isOpen?: boolean;
   onClose?: () => void;
+  counts?: NavCounts;
 };
 
-export function Sidebar({ role, userName, roleLabel, onLogout, isOpen, onClose }: Props) {
+function CountPill({ n }: { n: number }) {
+  return (
+    <span aria-label={`${n} waiting`} style={{
+      background: "#F59E0B", color: "#0B1A2E", fontSize: "0.6875rem", fontWeight: 700,
+      borderRadius: 999, padding: "1px 7px", minWidth: 18, textAlign: "center", flexShrink: 0,
+    }}>{n > 99 ? "99+" : n}</span>
+  );
+}
+
+function MenuLink({ item, active, count, onClose }: { item: NavItem; active: boolean; count?: number | null; onClose?: () => void }) {
+  return (
+    <Link
+      href={item.path}
+      onClick={onClose}
+      aria-current={active ? "page" : undefined}
+      style={{
+        display: "flex",
+        alignItems: "center",
+        gap: "10px",
+        padding: "9px 10px 9px 12px",
+        borderRadius: "9px",
+        marginBottom: "2px",
+        textDecoration: "none",
+        background: active
+          ? "linear-gradient(90deg, rgba(27,79,138,0.55) 0%, rgba(27,79,138,0.28) 100%)"
+          : "transparent",
+        borderLeft: active ? "2px solid #3B82F6" : "2px solid transparent",
+        boxShadow: active ? "0 2px 12px rgba(27,79,138,0.25), inset 0 0 12px rgba(59,130,246,0.06)" : "none",
+        transition: "all 0.18s ease",
+        backdropFilter: active ? "blur(8px)" : "none",
+      }}
+      onMouseEnter={e => { if (!active) { (e.currentTarget as HTMLElement).style.background = "rgba(255,255,255,0.05)"; (e.currentTarget as HTMLElement).style.borderLeft = "2px solid rgba(255,255,255,0.1)"; } }}
+      onMouseLeave={e => { if (!active) { (e.currentTarget as HTMLElement).style.background = "transparent"; (e.currentTarget as HTMLElement).style.borderLeft = "2px solid transparent"; } }}
+    >
+      <span style={{ color: active ? "#60A5FA" : "rgba(255,255,255,0.5)", flexShrink: 0, display: "flex", filter: active ? "drop-shadow(0 0 6px rgba(96,165,250,0.6))" : "none", transition: "filter 0.2s" }}>
+        {item.icon}
+      </span>
+      <span style={{
+        fontSize: "0.8125rem",
+        fontWeight: active ? 600 : 400,
+        color: active ? "#F8FAFC" : "rgba(255,255,255,0.68)",
+        flex: 1,
+        letterSpacing: active ? "-0.01em" : "0",
+      }}>
+        {item.label}
+      </span>
+      {count ? <CountPill n={count} /> : active && (
+        <span className="pulse-glow" style={{ width: 6, height: 6, borderRadius: "50%", background: "#F59E0B", flexShrink: 0, boxShadow: "0 0 6px rgba(245,158,11,0.6)" }} />
+      )}
+    </Link>
+  );
+}
+
+export function Sidebar({ role, userName, roleLabel, onLogout, isOpen, onClose, counts = {} }: Props) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const items = (MVP_MODE && mvpNavByRole[role]) || navByRole[role];
-
-  function isActive(item: NavItem) {
-    const [itemPath, itemQuery] = item.path.split('?');
-    const currentTab = searchParams.get('tab');
-
-    // Tab-based item (has query string) — match both path and tab param
-    if (itemQuery) {
-      const params = new URLSearchParams(itemQuery);
-      return pathname === itemPath && currentTab === params.get('tab');
-    }
-
-    // Role root item (e.g. /dashboard/owner) — active only when no tab is active
-    if (itemPath === `/dashboard/${role}`) {
-      return pathname === itemPath && !currentTab;
-    }
-
-    // Sub-page (e.g. /dashboard/agency/campaigns) — startsWith match
-    return pathname.startsWith(itemPath);
-  }
+  const currentTab = searchParams.get('tab');
+  const shortlist = useShortlist().length;
+  const menu = mvpMenu(role);
+  const sections: { title?: string; items: MenuItem[] }[] = menu ? menu.sections : [{ items: navByRole[role] }];
+  const active = (it: MenuItem) => isItemActive(it, role, pathname, currentTab);
 
   const initials = (userName || '').split(" ").map(n => n[0] || '').join("").slice(0, 2).toUpperCase();
 
@@ -224,58 +355,49 @@ export function Sidebar({ role, userName, roleLabel, onLogout, isOpen, onClose }
 
       {/* Logo */}
       <div style={{ padding: "20px 16px 16px", borderBottom: "1px solid rgba(255,255,255,0.07)" }}>
-        <Link href={`/dashboard/${role}`} style={{ display: "inline-block" }}>
+        <Link href={roleHome(role)} aria-label="Home" style={{ display: "inline-block" }}>
           <OOHLogo />
         </Link>
       </div>
 
       {/* Nav */}
-      <nav style={{ flex: 1, padding: "12px 8px", overflowY: "auto" }}>
-        {items.map((item) => {
-          const active = isActive(item);
-          return (
-            <Link
-              key={item.id}
-              href={item.path}
-              onClick={onClose}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "10px",
-                padding: "9px 10px 9px 12px",
-                borderRadius: "9px",
-                marginBottom: "2px",
-                textDecoration: "none",
-                background: active
-                  ? "linear-gradient(90deg, rgba(27,79,138,0.55) 0%, rgba(27,79,138,0.28) 100%)"
-                  : "transparent",
-                borderLeft: active ? "2px solid #3B82F6" : "2px solid transparent",
-                boxShadow: active ? "0 2px 12px rgba(27,79,138,0.25), inset 0 0 12px rgba(59,130,246,0.06)" : "none",
-                transition: "all 0.18s ease",
-                backdropFilter: active ? "blur(8px)" : "none",
-              }}
-              onMouseEnter={e => { if (!active) { (e.currentTarget as HTMLElement).style.background = "rgba(255,255,255,0.05)"; (e.currentTarget as HTMLElement).style.borderLeft = "2px solid rgba(255,255,255,0.1)"; } }}
-              onMouseLeave={e => { if (!active) { (e.currentTarget as HTMLElement).style.background = "transparent"; (e.currentTarget as HTMLElement).style.borderLeft = "2px solid transparent"; } }}
-            >
-              <span style={{ color: active ? "#60A5FA" : "rgba(255,255,255,0.38)", flexShrink: 0, display: "flex", filter: active ? "drop-shadow(0 0 6px rgba(96,165,250,0.6))" : "none", transition: "filter 0.2s" }}>
-                {item.icon}
-              </span>
-              <span style={{
-                fontSize: "0.8125rem",
-                fontWeight: active ? 600 : 400,
-                color: active ? "#F8FAFC" : "rgba(255,255,255,0.5)",
-                flex: 1,
-                letterSpacing: active ? "-0.01em" : "0",
-              }}>
-                {item.label}
-              </span>
-              {active && (
-                <span className="pulse-glow" style={{ width: 6, height: 6, borderRadius: "50%", background: "#F59E0B", flexShrink: 0, boxShadow: "0 0 6px rgba(245,158,11,0.6)" }} />
-              )}
-            </Link>
-          );
-        })}
+      <nav aria-label="Main menu" style={{ flex: 1, padding: "12px 8px", overflowY: "auto" }}>
+        {menu?.action && (
+          <Link
+            href={menu.action.path}
+            onClick={onClose}
+            aria-current={active(menu.action) ? "page" : undefined}
+            style={{
+              display: "flex", alignItems: "center", justifyContent: "center", gap: 8,
+              minHeight: 42, margin: "2px 4px 12px", borderRadius: 10,
+              background: "#F59E0B", color: "#0B1A2E", fontWeight: 700, fontSize: "0.8125rem",
+              textDecoration: "none",
+              boxShadow: active(menu.action) ? "0 0 0 2px #0A1628, 0 0 0 4px #FCD34D" : "0 2px 10px rgba(245,158,11,0.25)",
+            }}
+          >
+            <span style={{ display: "flex" }}>{menu.action.icon}</span>
+            {menu.action.label}
+          </Link>
+        )}
+        {sections.map((sec, i) => (
+          <div key={sec.title ?? i} style={{ marginBottom: sec.title ? 6 : 0 }}>
+            {sec.title && (
+              <p style={{ margin: i === 0 ? "2px 12px 6px" : "12px 12px 6px", fontSize: "0.625rem", fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", color: "rgba(255,255,255,0.5)" }}>
+                {sec.title}
+              </p>
+            )}
+            {sec.items.map(it => (
+              <MenuLink key={it.id} item={it} active={active(it)} count={countOf(it, counts, shortlist)} onClose={onClose} />
+            ))}
+          </div>
+        ))}
       </nav>
+
+      {menu && menu.footer.length > 0 && (
+        <div style={{ padding: "0 8px 6px" }}>
+          {menu.footer.map(it => <MenuLink key={it.id} item={it} active={active(it)} onClose={onClose} />)}
+        </div>
+      )}
 
       {/* Divider */}
       <div style={{ height: 1, background: "rgba(255,255,255,0.07)", margin: "0 16px" }} />
@@ -323,5 +445,69 @@ export function Sidebar({ role, userName, roleLabel, onLogout, isOpen, onClose }
         </div>
       </div>
     </aside>
+  );
+}
+/**
+ * Phone bottom bar (launch mode, owners and buyers): the same items as the
+ * menu, always in reach of a thumb. Settings and sign-out stay in the menu
+ * behind the top bar's button. Hidden above 768px by globals.css.
+ */
+// Shown only on phones (≤ 768px), where the side menu becomes a drawer.
+const TABBAR_CSS = `
+.mobile-tabbar { display: none; }
+@media (max-width: 768px) {
+  .mobile-tabbar {
+    display: grid; position: fixed; left: 0; right: 0; bottom: 0; z-index: 150;
+    background: #fff; border-top: 1px solid #E2E8F0;
+    padding: 4px 4px calc(6px + env(safe-area-inset-bottom));
+    box-shadow: 0 -4px 16px rgba(15,23,42,0.06);
+  }
+  .mtb-item {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    min-height: 52px; text-decoration: none; color: #475569; font-size: 0.6875rem; font-weight: 500;
+    border-radius: 10px;
+  }
+  .mtb-item.on { color: #1B4F8A; font-weight: 700; }
+  .mtb-item:focus-visible { outline: 2px solid #1B4F8A; outline-offset: -2px; }
+  .mtb-ico { position: relative; display: flex; }
+  .mtb-ico svg { width: 22px; height: 22px; }
+  .mtb-item.act .mtb-ico { width: 34px; height: 34px; border-radius: 50%; background: #F59E0B; color: #0B1A2E; align-items: center; justify-content: center; }
+  .mtb-item.act .mtb-ico svg { width: 18px; height: 18px; }
+  .mtb-item.act { color: #92400E; font-weight: 700; }
+  .mtb-count {
+    position: absolute; top: -6px; left: 14px; background: #F59E0B; color: #0B1A2E;
+    font-size: 0.625rem; font-weight: 800; border-radius: 999px; padding: 1px 5px; line-height: 1.3;
+  }
+  .ooh-main.has-tabbar { padding-bottom: calc(84px + env(safe-area-inset-bottom)) !important; }
+}
+`;
+
+export function MobileTabBar({ role, counts = {} }: { role: DemoRole; counts?: NavCounts }) {
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const shortlist = useShortlist().length;
+  const menu = mvpMenu(role);
+  if (!menu?.tabs) return null;
+  const all = menu.sections.flatMap(s => s.items);
+  const tabs = menu.tabs.flatMap(id => {
+    const it = id === 'action' ? menu.action : all.find(i => i.id === id);
+    return it ? [{ it, isAction: id === 'action' }] : [];
+  });
+  return (
+    <>
+    <style>{TABBAR_CSS}</style>
+    <nav className="mobile-tabbar" aria-label="Main menu" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
+      {tabs.map(({ it, isAction }) => {
+        const on = isItemActive(it, role, pathname, searchParams.get('tab'));
+        const count = countOf(it, counts, shortlist);
+        return (
+          <Link key={it.id} href={it.path} aria-current={on ? 'page' : undefined} className={`mtb-item${on ? ' on' : ''}${isAction ? ' act' : ''}`}>
+            <span className="mtb-ico">{it.icon}{count ? <span className="mtb-count" aria-label={`${count} waiting`}>{count > 99 ? '99+' : count}</span> : null}</span>
+            <span className="mtb-label">{isAction ? it.label.split(' ')[0] : it.label}</span>
+          </Link>
+        );
+      })}
+    </nav>
+    </>
   );
 }

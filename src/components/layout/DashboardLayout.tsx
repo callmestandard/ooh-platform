@@ -5,7 +5,8 @@ import { getSession, getCurrentProfile, signOut } from "@/lib/auth";
 import { ROLE_STORAGE_KEY, type DemoRole } from "@/lib/constants";
 import { useRouter, usePathname } from "next/navigation";
 import { Suspense, createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { Sidebar } from "./Sidebar";
+import { Sidebar, MobileTabBar, mvpMenu } from "./Sidebar";
+import { useNavCounts } from "@/lib/nav-counts";
 import OnboardingWizard from "@/components/onboarding/OnboardingWizard";
 import { MVP_MODE, mvpRedirect } from "@/lib/mvp";
 
@@ -46,6 +47,10 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
 
   // Close sidebar on route change
   useEffect(() => { setSidebarOpen(false); }, [pathname]);
+
+  // Numbers on the launch menus (what is waiting for this person).
+  const navCounts = useNavCounts(role ?? 'agency', !!role && MVP_MODE, pathname);
+  const hasTabBar = !!role && !!mvpMenu(role)?.tabs;
 
   useEffect(() => {
     let cancelled = false;
@@ -151,6 +156,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
             onLogout={handleLogout}
             isOpen={sidebarOpen}
             onClose={() => setSidebarOpen(false)}
+            counts={navCounts}
           />
         </Suspense>
 
@@ -171,10 +177,15 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
             <span className="mobile-header-title">OOH Platform</span>
           </div>
 
-          <main className="ooh-main" style={{ flex: 1, overflowY: "auto", background: "#F8FAFC", padding: "28px 32px" }}>
+          <main className={`ooh-main${hasTabBar ? ' has-tabbar' : ''}`} style={{ flex: 1, overflowY: "auto", background: "#F8FAFC", padding: "28px 32px" }}>
             {children}
           </main>
           <OnboardingWizard role={role} userName={userName} />
+          {hasTabBar && (
+            <Suspense fallback={null}>
+              <MobileTabBar role={role} counts={navCounts} />
+            </Suspense>
+          )}
         </div>
       </div>
     </DashboardRoleContext.Provider>

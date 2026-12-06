@@ -8,6 +8,7 @@ import { STAGE_META, notifyRequest, type RequestStage } from '@/lib/availability
 import { Journey, StageTag, fmtShort, spanText } from '@/components/requests/journey';
 import { loadBoardPrivate } from '@/lib/board-private';
 import { RequestQuotations, loadOwnerPrices, type QuoteRequest } from '@/components/quotations/AdminQuotations';
+import { followUp, ownerOnPlatform } from '@/lib/request-followup';
 
 // Admin console for "Request this location" (043–045): see every board
 // request, who to call, and move deals through the manual hand-off.
@@ -34,7 +35,6 @@ type Booking = { id: string; status: string; offered_rate: number | null; agreed
 
 const OPEN: RequestStage[] = ['requested', 'owner_responded', 'quote_received', 'unavailable', 'negotiating', 'accepted', 'booking_in_progress'];
 const ANSWERABLE: RequestStage[] = ['requested', 'owner_responded', 'quote_received', 'unavailable'];
-const DAY = 86_400_000;
 
 /** The pipeline columns along the top: the same four steps the buyer sees. */
 const LANES: { key: string; label: string; hint: string; stages: RequestStage[] }[] = [
@@ -52,21 +52,6 @@ const ago = (d: string) => {
 };
 const contactOf = (r: Req): Contact | null => (Array.isArray(r.contacts) ? r.contacts[0] : r.contacts) ?? null;
 const replyOf = (r: Req) => r.responses?.[0] ?? null;
-const ownerOnPlatform = (r: Req) => !!r.board?.owner_id || (r.recipients?.length ?? 0) > 0;
-
-/** Why this request needs someone from our team, or null. */
-function followUp(r: Req): string | null {
-  const since = Date.now() - new Date(r.stage_updated_at || r.created_at).getTime();
-  switch (r.stage) {
-    case 'requested': return !ownerOnPlatform(r) ? 'Owner not on the platform — call them' : since > 2 * DAY ? 'No owner reply for 2 days' : null;
-    case 'owner_responded': return since > DAY ? 'Owner answered — send the buyer a quotation' : null;
-    case 'quote_received': return since > 3 * DAY ? "Buyer hasn't answered the quotation in 3 days" : null;
-    case 'negotiating': return since > 3 * DAY ? 'Negotiation quiet for 3 days' : null;
-    case 'accepted': return 'Quotation accepted — check with the owner, then confirm the booking';
-    case 'booking_in_progress': return 'Booking in progress — confirm when done';
-    default: return null;
-  }
-}
 
 const card: React.CSSProperties = { background: '#fff', border: '1px solid #E8EDF3', borderRadius: 16 };
 const input: React.CSSProperties = { boxSizing: 'border-box', padding: '9px 11px', borderRadius: 9, border: '1.5px solid #E2E8F0', fontSize: '0.8125rem', color: '#0F172A', background: '#fff', fontFamily: 'inherit', outline: 'none' };

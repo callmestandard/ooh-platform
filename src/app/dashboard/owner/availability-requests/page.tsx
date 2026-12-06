@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { useEffect, useState } from 'react';
 import { useDashboardRole } from '@/components/layout/DashboardLayout';
@@ -96,7 +97,7 @@ export default function OwnerAvailabilityRequestsPage() {
 
   return (
     <div style={{ maxWidth: 940, margin: '0 auto', padding: '8px 0 48px', fontFamily: 'inherit' }}>
-      <h1 style={{ fontSize: '1.375rem', fontWeight: 800, color: '#0F172A', margin: '0 0 4px', letterSpacing: '-0.02em' }}>Availability requests</h1>
+      <h1 style={{ fontSize: '1.375rem', fontWeight: 800, color: '#0F172A', margin: '0 0 4px', letterSpacing: '-0.02em' }}>Requests</h1>
       <p style={{ fontSize: '0.875rem', color: '#64748B', margin: '0 0 20px', maxWidth: 660 }}>
         Buyers asking whether your boards are free for their dates. Answer once per board. The buyer sees whether the board is available; your price is seen only by the OOH Platform team, who send the buyer a quotation.
       </p>
@@ -107,7 +108,15 @@ export default function OwnerAvailabilityRequestsPage() {
         {loading ? (
           <p style={{ fontSize: '0.8125rem', color: '#94A3B8', margin: 0 }}>Loading…</p>
         ) : items.length === 0 ? (
-          <p style={{ fontSize: '0.8125rem', color: '#94A3B8', margin: 0 }}>No availability requests yet.</p>
+          <div style={{ textAlign: 'center', padding: '20px 8px' }}>
+            <p style={{ fontSize: '0.9375rem', fontWeight: 700, color: '#0F172A', margin: '0 0 6px' }}>No requests yet</p>
+            <p style={{ fontSize: '0.8125rem', color: '#475569', margin: '0 auto 14px', maxWidth: 440, lineHeight: 1.5 }}>
+              Buyers find your boards on the marketplace and ask about them here. The more of your boards are listed, the more requests you get.
+            </p>
+            <Link href="/dashboard/owner/add-boards" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 18px', borderRadius: 10, background: '#1B4F8A', color: '#fff', fontSize: '0.875rem', fontWeight: 700, textDecoration: 'none' }}>
+              Add boards
+            </Link>
+          </div>
         ) : items.map(item => {
           const r = item.request;
           const isOpen = openId === r.id;

@@ -45,9 +45,10 @@ const RULES: Record<string, RoleRules> = {
     allow: ['/dashboard/agency/requests', '/dashboard/agency/negotiations', '/dashboard/agency/negotiations/'],
   },
   owner: {
-    home: '/dashboard/owner',
+    // Replying to buyers is what earns owners money, so it is their home.
+    home: '/dashboard/owner/availability-requests',
     allow: [
-      '/dashboard/owner', '/dashboard/owner/post-board', '/dashboard/owner/import-boards',
+      '/dashboard/owner', '/dashboard/owner/add-boards', '/dashboard/owner/post-board', '/dashboard/owner/import-boards',
       '/dashboard/owner/availability-requests', '/dashboard/owner/negotiations', '/dashboard/owner/negotiations/',
       '/dashboard/owner/claim-boards',
     ],
@@ -55,7 +56,7 @@ const RULES: Record<string, RoleRules> = {
   },
   admin: {
     home: '/dashboard/admin/requests',
-    allow: ['/dashboard/admin', '/dashboard/admin/requests', '/dashboard/admin/quotations', '/dashboard/admin/campaigns', '/dashboard/admin/health', '/dashboard/admin/needs-checking', '/dashboard/admin/owners', '/dashboard/admin/launch-ready','/dashboard/admin/claims', '/dashboard/admin/import-boards', '/dashboard/admin/post-board'],
+    allow: ['/dashboard/admin', '/dashboard/admin/requests', '/dashboard/admin/add-boards', '/dashboard/admin/quotations', '/dashboard/admin/campaigns', '/dashboard/admin/health', '/dashboard/admin/needs-checking', '/dashboard/admin/owners', '/dashboard/admin/launch-ready','/dashboard/admin/claims', '/dashboard/admin/import-boards', '/dashboard/admin/post-board'],
     tabs: ['overview', 'inventory', 'users'],
   },
 };
@@ -78,6 +79,8 @@ export function mvpRedirect(role: string, pathname: string, tab: string | null):
   if (!pathname.startsWith(`/dashboard/${role}`)) return null;
   // The buyer's old in-dashboard marketplace makes offers outside the request flow.
   if (role === 'agency' && pathname.startsWith('/dashboard/agency/marketplace')) return '/marketplace';
+  // The buyer's deals list is the "In talks" view of My requests; a deal's own page still opens.
+  if (role === 'agency' && pathname === '/dashboard/agency/negotiations') return '/dashboard/agency/requests?show=talks';
   if (pathname === `/dashboard/${role}`) {
     if (!rules.allow.includes(pathname)) return rules.home;
     if (tab && rules.tabs && !rules.tabs.includes(tab)) return pathname;
