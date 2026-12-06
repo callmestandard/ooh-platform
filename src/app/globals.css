@@ -641,6 +641,8 @@ textarea.input { resize: vertical; min-height: 80px; }
   /* Welcome strip: stack vertically on mobile */
   .welcome-strip { flex-direction: column !important; align-items: flex-start !important; gap: 14px !important; }
   .welcome-stats { flex-wrap: wrap !important; gap: 14px !important; }
+  /* The number cards below show the same figures. */
+  .welcome-num { display: none !important; }
 
   /* Tab strips: scroll horizontally */
   .resp-tabs { flex-wrap: nowrap !important; }
@@ -648,7 +650,9 @@ textarea.input { resize: vertical; min-height: 80px; }
 
 /* ── Small mobile (≤ 480px) ── */
 @media (max-width: 480px) {
-  .resp-grid-3, .resp-grid-4, .resp-grid-5 { grid-template-columns: 1fr !important; }
+  .resp-grid-3 { grid-template-columns: 1fr !important; }
+  /* Number tiles stay two to a row: one per row means a lot of scrolling. */
+  .resp-grid-4, .resp-grid-5 { grid-template-columns: repeat(2, 1fr) !important; }
   .resp-grid-2 { grid-template-columns: 1fr !important; }
   .ooh-main { padding: 12px 12px 20px !important; }
 }

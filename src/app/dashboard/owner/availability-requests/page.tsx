@@ -123,8 +123,9 @@ export default function OwnerAvailabilityRequestsPage() {
           const closed = r.status === 'closed';
           return (
             <div key={r.id} data-request={r.id} style={{ borderTop: '1px solid #F1F5F9', padding: '12px 0' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <div style={{ flex: 1, minWidth: 0 }}>
+              {/* Wraps on phones: details on top, status and Reply underneath. */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px 12px', flexWrap: 'wrap' }}>
+                <div style={{ flex: '1 1 260px', minWidth: 0 }}>
                   <p style={{ fontSize: '0.875rem', fontWeight: 700, color: '#0F172A', margin: 0 }}>
                     {r.title}
                     {r.board_id && <span style={{ marginLeft: 8, fontSize: '0.625rem', fontWeight: 700, color: '#1B4F8A', background: '#EFF6FF', padding: '2px 7px', borderRadius: 999, verticalAlign: 'middle' }}>This board</span>}
@@ -137,12 +138,14 @@ export default function OwnerAvailabilityRequestsPage() {
                     {r.sites_needed ? ` · ${r.sites_needed} site${r.sites_needed > 1 ? 's' : ''} needed` : ''}
                   </p>
                 </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginLeft: 'auto' }}>
                 <span style={{ fontSize: '0.6875rem', fontWeight: 700, padding: '3px 9px', borderRadius: 999, flexShrink: 0, background: closed ? '#F1F5F9' : item.recipient.responded_at ? '#D1FAE5' : '#FEF3C7', color: closed ? '#64748B' : item.recipient.responded_at ? '#065F46' : '#92400E' }}>
                   {closed ? 'Closed' : item.recipient.responded_at ? 'Replied' : 'Awaiting your reply'}
                 </span>
-                <button onClick={() => (isOpen ? setOpenId(null) : openRequest(item))} style={{ padding: '6px 12px', borderRadius: 8, border: '1px solid #E2E8F0', background: '#fff', color: '#7C3AED', cursor: 'pointer', fontSize: '0.75rem', fontWeight: 600, fontFamily: 'inherit' }}>
+                <button onClick={() => (isOpen ? setOpenId(null) : openRequest(item))} style={{ minHeight: 36, padding: '6px 14px', borderRadius: 8, border: '1px solid #E2E8F0', background: '#fff', color: '#7C3AED', cursor: 'pointer', fontSize: '0.8125rem', fontWeight: 600, fontFamily: 'inherit' }}>
                   {isOpen ? 'Hide' : item.recipient.responded_at ? 'View / edit reply' : 'Reply'}
                 </button>
+                </div>
               </div>
 
               {isOpen && (

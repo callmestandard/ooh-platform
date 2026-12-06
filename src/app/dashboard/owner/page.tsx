@@ -849,7 +849,7 @@ function OwnerContent() {
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 3 }}>
               <h1 style={{ fontSize: '1.0625rem', fontWeight: 700, color: '#0F172A', margin: 0, letterSpacing: '-0.02em' }}>
-                Owner Dashboard
+                My boards
               </h1>
               <span style={{ fontSize: '0.625rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#7C3AED', background: '#F5F3FF', padding: '2px 8px', borderRadius: 999 }}>
                 Owner Portal
@@ -862,21 +862,21 @@ function OwnerContent() {
         </div>
         {/* Right: stats + action */}
         <div className="welcome-stats" style={{ display: 'flex', alignItems: 'center', gap: 24, flexShrink: 0 }}>
-          <div style={{ textAlign: 'center' }}>
+          <div className="welcome-num" style={{ textAlign: 'center' }}>
             <p style={{ fontSize: '1.5rem', fontWeight: 800, color: '#7C3AED', fontFamily: 'monospace', margin: '0 0 2px', letterSpacing: '-0.03em' }}>{boards.length}</p>
             <p style={{ fontSize: '0.625rem', fontWeight: 600, color: '#94A3B8', margin: 0, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Total boards</p>
           </div>
-          <div style={{ width: 1, height: 36, background: '#F1F5F9' }} />
-          <div style={{ textAlign: 'center' }}>
+          <div className="welcome-num" style={{ width: 1, height: 36, background: '#F1F5F9' }} />
+          <div className="welcome-num" style={{ textAlign: 'center' }}>
             <p style={{ fontSize: '1.5rem', fontWeight: 800, color: '#10B981', fontFamily: 'monospace', margin: '0 0 2px', letterSpacing: '-0.03em' }}>{formatNaira(monthlyEarnings)}</p>
             <p style={{ fontSize: '0.625rem', fontWeight: 600, color: '#94A3B8', margin: 0, textTransform: 'uppercase', letterSpacing: '0.05em' }}>This month</p>
           </div>
-          <div style={{ width: 1, height: 36, background: '#F1F5F9' }} />
-          <div style={{ textAlign: 'center' }}>
+          <div className="welcome-num" style={{ width: 1, height: 36, background: '#F1F5F9' }} />
+          <div className="welcome-num" style={{ textAlign: 'center' }}>
             <p style={{ fontSize: '1.5rem', fontWeight: 800, fontFamily: 'monospace', margin: '0 0 2px', letterSpacing: '-0.03em', color: occupancyRate >= 60 ? '#10B981' : '#F59E0B' }}>{occupancyRate}%</p>
             <p style={{ fontSize: '0.625rem', fontWeight: 600, color: '#94A3B8', margin: 0, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Occupancy</p>
           </div>
-          <div style={{ width: 1, height: 36, background: '#F1F5F9' }} />
+          <div className="welcome-num" style={{ width: 1, height: 36, background: '#F1F5F9' }} />
           <button
             onClick={openAdd}
             style={{
@@ -913,7 +913,7 @@ function OwnerContent() {
             onClick={() => (mvpTabs('owner') ? window.location.assign('/dashboard/owner/negotiations') : setActiveTab('bookings'))}
             style={{ marginLeft: 'auto', fontSize: '0.75rem', fontWeight: 600, color: '#D97706', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit' }}
           >
-            {mvpTabs('owner') ? 'Open negotiations →' : 'View bookings →'}
+            {mvpTabs('owner') ? 'Open deals →' : 'View bookings →'}
           </button>
         </div>
       )}

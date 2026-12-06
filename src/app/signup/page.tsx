@@ -6,6 +6,7 @@ import { supabase } from '@/lib/supabase';
 import { safeRedirect } from '@/lib/safe-redirect';
 import type { DemoRole } from '@/lib/constants';
 import { MVP_MODE } from '@/lib/mvp';
+import AuthMobileLogo from '@/components/AuthMobileLogo';
 
 const ALL_ROLES: { role: DemoRole; label: string; desc: string; color: string; bg: string }[] = [
   { role: 'agency', label: 'Agency',      desc: 'Plan campaigns, book boards, manage clients', color: '#1B4F8A', bg: '#EFF6FF' },
@@ -20,22 +21,25 @@ const MVP_ROLES: typeof ALL_ROLES = [
 ];
 const ROLES = MVP_MODE ? MVP_ROLES : ALL_ROLES;
 
-function OOHLogo() {
+// onDark: for the dark brand panel, where the usual navy and black vanish.
+function OOHLogo({ onDark = false }: { onDark?: boolean } = {}) {
+  const shape = onDark ? '#60A5FA' : '#1B4F8A';
+  const word = onDark ? '#F8FAFC' : '#0F172A';
   return (
     <svg width="120" height="28" viewBox="0 0 160 36" xmlns="http://www.w3.org/2000/svg">
-      <rect x="0" y="2" width="28" height="18" rx="2" fill="#1B4F8A"/>
+      <rect x="0" y="2" width="28" height="18" rx="2" fill={shape}/>
       <rect x="3" y="5" width="22" height="12" rx="1.5" fill="#fff"/>
-      <rect x="10" y="20" width="2.5" height="6" fill="#1B4F8A"/>
-      <rect x="15.5" y="20" width="2.5" height="6" fill="#1B4F8A"/>
-      <rect x="34" y="6" width="24" height="16" rx="2" fill="#1B4F8A"/>
+      <rect x="10" y="20" width="2.5" height="6" fill={shape}/>
+      <rect x="15.5" y="20" width="2.5" height="6" fill={shape}/>
+      <rect x="34" y="6" width="24" height="16" rx="2" fill={shape}/>
       <rect x="37" y="9" width="18" height="10" rx="1.5" fill="#fff"/>
-      <rect x="42" y="22" width="2.5" height="6" fill="#1B4F8A"/>
-      <rect x="47.5" y="22" width="2.5" height="6" fill="#1B4F8A"/>
-      <rect x="64" y="2" width="4" height="28" rx="2" fill="#1B4F8A"/>
-      <rect x="80" y="2" width="4" height="28" rx="2" fill="#1B4F8A"/>
-      <rect x="64" y="13" width="20" height="4" rx="1" fill="#1B4F8A"/>
+      <rect x="42" y="22" width="2.5" height="6" fill={shape}/>
+      <rect x="47.5" y="22" width="2.5" height="6" fill={shape}/>
+      <rect x="64" y="2" width="4" height="28" rx="2" fill={shape}/>
+      <rect x="80" y="2" width="4" height="28" rx="2" fill={shape}/>
+      <rect x="64" y="13" width="20" height="4" rx="1" fill={shape}/>
       <circle cx="88" cy="4" r="3" fill="#F59E0B"/>
-      <text x="98" y="20" fontFamily="Georgia, serif" fontSize="18" fontWeight="700" fill="#0F172A" letterSpacing="-0.5">OOH</text>
+      <text x="98" y="20" fontFamily="Georgia, serif" fontSize="18" fontWeight="700" fill={word} letterSpacing="-0.5">OOH</text>
       <text x="99" y="30" fontFamily="Arial, sans-serif" fontSize="6.5" fontWeight="400" fill="#94A3B8" letterSpacing="3">PLATFORM</text>
     </svg>
   );
@@ -151,7 +155,7 @@ export default function SignupPage() {
       <div className="auth-split-left" style={{ width: '42%', background: '#0F172A', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: '48px', position: 'relative', overflow: 'hidden' }}>
         <div style={{ position: 'absolute', inset: 0, opacity: 0.03, backgroundImage: 'linear-gradient(rgba(255,255,255,0.8) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.8) 1px, transparent 1px)', backgroundSize: '40px 40px' }} />
         <div style={{ position: 'relative' }}>
-          <a href="/" style={{ textDecoration: 'none' }}><OOHLogo /></a>
+          <a href="/" style={{ textDecoration: 'none' }}><OOHLogo onDark /></a>
         </div>
         <div style={{ position: 'relative' }}>
           <h1 style={{ fontSize: '2rem', fontWeight: 800, color: '#F8FAFC', letterSpacing: '-0.04em', lineHeight: 1.15, margin: '0 0 16px' }}>
@@ -185,6 +189,7 @@ export default function SignupPage() {
       {/* Right panel */}
       <div className="auth-split-right" style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '48px 48px' }}>
         <div style={{ width: '100%', maxWidth: 420 }}>
+          <AuthMobileLogo><OOHLogo /></AuthMobileLogo>
 
           {/* Step indicator */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 28 }}>

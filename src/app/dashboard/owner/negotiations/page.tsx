@@ -115,13 +115,22 @@ export default function OwnerNegotiationsPage() {
         @keyframes fadeUp { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:translateY(0); } }
         .nego-row:hover { background: #F5F8FF !important; }
         .nego-row:hover .row-arrow { opacity: 1 !important; }
+        /* Phones: each deal becomes a small card instead of a five-column row. */
+        @media (max-width: 640px) {
+          .nego-head { display: none !important; }
+          .nego-row { grid-template-columns: minmax(0, 1fr) auto !important; row-gap: 8px; column-gap: 10px; padding: 14px 16px !important; }
+          .nego-row > :nth-child(1) { grid-column: 1 / -1; }
+          .nego-row > :nth-child(2), .nego-row > :nth-child(3) { grid-column: 1; min-width: 0; }
+          .nego-row > :nth-child(4) { grid-column: 2; grid-row: 2; align-self: start; }
+          .nego-row > :nth-child(5) { display: none; }
+        }
       `}</style>
 
       {/* Header */}
       <div style={{ marginBottom: '1.75rem' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 4 }}>
           <h1 style={{ fontSize: '1.375rem', fontWeight: 700, color: '#0F172A', letterSpacing: '-0.025em', margin: 0 }}>
-            Negotiations
+            Deals
           </h1>
           {pendingCount > 0 && (
             <span style={{
@@ -197,7 +206,7 @@ export default function OwnerNegotiationsPage() {
       ) : (
         <div style={{ background: '#fff', border: '1px solid #E8EDF2', borderRadius: '12px', overflow: 'hidden' }}>
           {/* Table header */}
-          <div style={{
+          <div className="nego-head" style={{
             display: 'grid', gridTemplateColumns: '2fr 1fr 1.2fr 1fr 80px',
             padding: '10px 20px', background: '#F8FAFC',
             borderBottom: '1px solid #F1F5F9',
