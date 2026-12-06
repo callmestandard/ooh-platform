@@ -271,6 +271,36 @@ export async function PATCH(req: NextRequest) {
   }
 }
 
+/**
+ * Undo an import (migration 070 holds the rules): deletes the boards it created
+ * that nobody has used since, keeps the rest with a reason, and removes the
+ * deleted boards' uploaded photos. Body: { importBatchId }
+ */
+export async function DELETE(req: NextRequest) {
+  const user = await requireAuth(req);
+  if (!user) return unauthorized();
+  try {
+    const { importBatchId } = (await req.json().catch(() => ({}))) as { importBatchId?: string };
+    if (!importBatchId || !UUID.test(String(importBatchId))) return NextResponse.json({ error: 'Unknown import' }, { status: 400 });
+    const { data, error } = await supabaseAdmin.rpc('rollback_import', { p_batch: importBatchId, p_actor: user.id });
+    if (error) {
+      const status = error.code === 'P0002' ? 404 : error.code === '42501' ? 403 : error.code === '55000' ? 409 : 500;
+      return NextResponse.json({ error: status === 500 ? 'Could not undo this import. Please try again.' : error.message }, { status });
+    }
+    const res = data as { deleted: number; kept: { id: string; name: string; city: string | null; reason: string }[]; photos: string[] };
+    // Photos only the deleted boards used. A failure here leaves an unused file, nothing worse.
+    const paths = (res.photos ?? []).filter(u => u.startsWith(PHOTO_PREFIX)).map(u => decodeURIComponent(u.slice(PHOTO_PREFIX.length)));
+    for (let i = 0; i < paths.length; i += 100) {
+      const { error: rmErr } = await supabaseAdmin.storage.from('board-photos').remove(paths.slice(i, i + 100));
+      if (rmErr) console.error('[import-boards DELETE] photo cleanup', rmErr.message);
+    }
+    return NextResponse.json({ deleted: res.deleted, kept: res.kept ?? [] });
+  } catch (err) {
+    console.error('[import-boards DELETE]', err);
+    return NextResponse.json({ error: 'Server error' }, { status: 500 });
+  }
+}
+
 function boardFields(r: InsertRow) {
   return {
     name: String(r.name).trim(),
