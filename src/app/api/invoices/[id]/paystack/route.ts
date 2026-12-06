@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { ONLINE_PAYMENTS } from '@/lib/mvp';
 
 export const runtime = 'nodejs';
 
@@ -42,7 +43,8 @@ export async function POST(
     });
   }
 
-  const secretKey = process.env.PAYSTACK_SECRET_KEY;
+  // Online payment off (src/lib/mvp.ts): only the shareable invoice page, never a Paystack checkout.
+  const secretKey = ONLINE_PAYMENTS ? process.env.PAYSTACK_SECRET_KEY : undefined;
 
   // Without Paystack key: return a demo link (shareable invoice page)
   if (!secretKey) {

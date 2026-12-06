@@ -3,6 +3,7 @@
 import { useState, useEffect, use } from 'react';
 import type { Invoice, InvoiceItem } from '@/lib/types';
 import { useToast } from '@/components/ui/Toast';
+import { ONLINE_PAYMENTS } from '@/lib/mvp';
 
 type FullInvoice = Invoice & {
   campaign?: { id: string; name: string };
@@ -303,8 +304,17 @@ export default function PublicInvoicePage({ params, searchParams }: {
             </div>
           )}
 
+          {/* Online payment off: paid by bank transfer, marked paid by our team */}
+          {canPay && !ONLINE_PAYMENTS && (
+            <div style={{ padding: '18px 28px', borderTop: '1px solid #F1F5F9', background: '#FAFBFF' }}>
+              <p style={{ fontSize: '0.875rem', color: '#334155', margin: 0, lineHeight: 1.6 }}>
+                Please pay {fmtNaira(invoice.total_amount)} by bank transfer, using <strong>{invoice.invoice_number}</strong> as the reference. Our team will send you the account details and confirm once your payment arrives.
+              </p>
+            </div>
+          )}
+
           {/* CTA: Pay now */}
-          {canPay && (
+          {canPay && ONLINE_PAYMENTS && (
             <div style={{ padding: '20px 28px', borderTop: '1px solid #F1F5F9', background: '#FAFBFF' }}>
               <button
                 onClick={handlePayNow}

@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 import crypto from 'crypto';
 import { logActivity } from '@/lib/activity-log';
 import { emailPaymentReceived } from '@/lib/email';
+import { ONLINE_PAYMENTS } from '@/lib/mvp';
 
 export const runtime = 'nodejs';
 
@@ -16,7 +17,8 @@ async function notify(recipientRole: 'agency' | 'owner', type: string, title: st
 }
 
 export async function POST(req: NextRequest) {
-  const secretKey = process.env.PAYSTACK_SECRET_KEY;
+  // Online payment off (src/lib/mvp.ts): record nothing; invoices are marked paid by hand.
+  const secretKey = ONLINE_PAYMENTS ? process.env.PAYSTACK_SECRET_KEY : undefined;
   if (!secretKey) {
     return NextResponse.json({ error: 'Paystack not configured' }, { status: 503 });
   }

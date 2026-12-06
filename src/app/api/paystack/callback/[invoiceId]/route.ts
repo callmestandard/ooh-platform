@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { logActivity } from '@/lib/activity-log';
 import { emailPaymentReceived } from '@/lib/email';
+import { ONLINE_PAYMENTS } from '@/lib/mvp';
 
 export const runtime = 'nodejs';
 
@@ -18,6 +19,11 @@ export async function GET(
   const { searchParams } = new URL(req.url);
   const reference = searchParams.get('reference') || searchParams.get('trxref');
   const baseUrl = process.env.NEXT_PUBLIC_APP_URL || req.headers.get('origin') || 'http://localhost:3000';
+
+  // Online payment off (src/lib/mvp.ts): never mark an invoice paid from here.
+  if (!ONLINE_PAYMENTS) {
+    return NextResponse.redirect(`${baseUrl}/invoice/${encodeURIComponent(invoiceId)}`);
+  }
 
   if (!reference) {
     return NextResponse.redirect(`${baseUrl}/invoice/${invoiceId}?payment=failed`);

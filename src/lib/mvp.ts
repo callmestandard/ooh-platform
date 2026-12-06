@@ -20,6 +20,14 @@ export const SHOW_AVAILABILITY = false;
 // the shortlist and share links. Admin and owner dashboards always show rates.
 export const SHOW_PRICES = false;
 
+// Online card/transfer payment through Paystack. Off: invoices are paid by
+// bank transfer and our team marks them paid by hand. The Paystack routes
+// refuse to start or record a payment, and the invoice page shows no Pay
+// button, even if a Paystack key is set in Vercel. Turn on only after the
+// payment checks (amount, invoice match, no double recording) are fixed and
+// tested: set NEXT_PUBLIC_ONLINE_PAYMENTS=true.
+export const ONLINE_PAYMENTS = process.env.NEXT_PUBLIC_ONLINE_PAYMENTS === 'true';
+
 type RoleRules = {
   /** Where the role lands; hidden pages send people here. */
   home: string;
