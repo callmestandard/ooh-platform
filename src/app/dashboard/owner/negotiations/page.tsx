@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
-import { attachRatesToBookings } from '@/lib/board-rates';
+import { attachRatesToBookings, fillOwnerAgreedRates } from '@/lib/board-rates';
 
 type Booking = {
   id: string;
@@ -79,7 +79,7 @@ export default function OwnerNegotiationsPage() {
         .not('status', 'eq', 'declined')
         .order('created_at', { ascending: false });
       if (error) throw error;
-      const rows = await attachRatesToBookings((data as Booking[]) || []);
+      const rows = await fillOwnerAgreedRates(await attachRatesToBookings((data as Booking[]) || []));
       setBookings(rows);
       const looked = await Promise.all(rows.map(async b => {
         const { data: who } = await supabase.rpc('booking_buyer', { p_booking_id: b.id });

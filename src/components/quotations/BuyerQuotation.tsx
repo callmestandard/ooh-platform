@@ -35,7 +35,9 @@ export function BuyerQuotationCard({ q, onChanged }: { q: BuyerQuotation; onChan
     setBusy(action); setMsg(null);
     const { error } = await supabase.rpc('buyer_respond_quotation', { p_id: q.id, p_action: action, p_note: text.trim() || null });
     if (error) { setBusy(null); setMsg({ text: error.message, bad: true }); return; }
-    await notifyQuotation(q.id, action === 'accept' ? 'accepted' : action === 'decline' ? 'declined' : 'clarify');
+    // The answer is saved; the emails go out in the background so the buyer
+    // isn't kept waiting on the mail server (it took ~10s on the live site).
+    void notifyQuotation(q.id, action === 'accept' ? 'accepted' : action === 'decline' ? 'declined' : 'clarify');
     setBusy(null); setMode(null); setText('');
     setMsg({ text: action === 'accept' ? 'Accepted. Our team will confirm the booking with the media owner and contact you.' : action === 'decline' ? 'Declined. Thanks for letting us know.' : 'Question sent. Our team will reply by email or phone.' });
     await onChanged();

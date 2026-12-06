@@ -381,9 +381,10 @@ export async function submitOwnerResponses(
       recipientRole: 'agency',
       recipientUserId: request.agency_id,
       type: 'availability_response',
-      title: !a?.available ? `${request.title} is not available for your dates`
-        : a.quotedRate ? `Quote received for ${request.title}` : `${request.title} is available`,
-      body: a?.available && a.quotedRate ? `₦${Math.round(a.quotedRate).toLocaleString('en-NG')} per month` : (a?.note || undefined),
+      // Never the owner's price: that is internal (request_owner_prices), and
+      // the buyer's price comes later on our quotation.
+      title: !a?.available ? `${request.title} is not available for your dates` : `${request.title} is available`,
+      body: a?.available ? 'We are preparing your quotation.' : (a?.note || undefined),
       link: '/dashboard/agency/requests',
     });
   } else {

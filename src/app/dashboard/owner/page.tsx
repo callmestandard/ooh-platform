@@ -12,7 +12,7 @@ import OnboardingWizard from '@/components/onboarding/OnboardingWizard';
 import { useToast } from '@/components/ui/Toast';
 import { getActivityActor, logActivity } from '@/lib/activity-log';
 import PrintStatusPanel from '@/components/print/PrintStatusPanel';
-import { attachVisibleRates } from '@/lib/board-rates';
+import { attachVisibleRates, fillOwnerAgreedRates } from '@/lib/board-rates';
 import { type PrintTask, PRINT_STATUS_LABELS, PRINT_STATUS_STYLE, fetchPrintTasksForBookings } from '@/lib/print-tasks';
 import { VerificationBadge } from '@/lib/board-verification';
 import { mvpTabs } from '@/lib/mvp';
@@ -655,7 +655,7 @@ function OwnerContent() {
       // Rates live in the private board_rates table (migration 035) — the owner may always read their own.
       if (boardsRes.data) setBoards(await attachVisibleRates(await withBoardPrivate(boardsRes.data as unknown as Board[])) as Board[]);
       if (bookingsRes.data) {
-        const bks = bookingsRes.data as unknown as Booking[];
+        const bks = await fillOwnerAgreedRates(bookingsRes.data as unknown as Booking[]);
         setBookings(bks);
         if (bks.length > 0) {
           // Messages scoped to this owner's bookings only

@@ -99,3 +99,30 @@ export async function fetchOwnAgreedRates(boardIds: string[]): Promise<Record<st
 export function rateLabel(rate: number | null | undefined): string {
   return rate ? '₦' + Math.round(rate).toLocaleString('en-NG') : 'Contact for rate';
 }
+
+/**
+ * Bookings made from a quotation carry no price on the row (the buyer can read
+ * it too). For the board's OWNER, fill agreed_rate with their own price per
+ * month from request_owner_prices, found through the request the booking came
+ * from. Display only: nothing is written back.
+ */
+export async function fillOwnerAgreedRates<T extends { id: string; board_id?: string | null; agreed_rate?: number | null; offered_rate?: number | null }>(rows: T[]): Promise<T[]> {
+  const missing = rows.filter(r => !r.agreed_rate && !r.offered_rate).map(r => r.id);
+  if (missing.length === 0) return rows;
+  const { data: resp } = await supabase.from('availability_responses')
+    .select('accepted_booking_id, request_id, board_id').in('accepted_booking_id', missing);
+  const links = (resp ?? []) as { accepted_booking_id: string; request_id: string; board_id: string | null }[];
+  if (links.length === 0) return rows;
+  const { data: prices } = await supabase.from('request_owner_prices')
+    .select('request_id, board_id, owner_net_monthly, recorded_at')
+    .in('request_id', [...new Set(links.map(l => l.request_id))])
+    .order('recorded_at', { ascending: false });
+  const priceOf: Record<string, number> = {};
+  for (const p of (prices ?? []) as { request_id: string; board_id: string | null; owner_net_monthly: number }[]) {
+    const k = `${p.request_id}:${p.board_id}`;
+    if (!(k in priceOf) && Number(p.owner_net_monthly) > 0) priceOf[k] = Number(p.owner_net_monthly);
+  }
+  const byBooking: Record<string, number> = {};
+  for (const l of links) { const v = priceOf[`${l.request_id}:${l.board_id}`]; if (v) byBooking[l.accepted_booking_id] = v; }
+  return rows.map(r => (byBooking[r.id] ? { ...r, agreed_rate: byBooking[r.id] } : r));
+}

@@ -264,7 +264,7 @@ export function RequestDialog({ board, viewer, form: f, setForm: setF, sending, 
           <div className="rd-body rd-done" data-request-sent>
             <div className="rd-check"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
             <h3>Your request is with the owner</h3>
-            <p>We&rsquo;ll email you as soon as they reply with a price for {f.start && f.end ? <>{fmtDate(f.start)} to {fmtDate(f.end)}</> : 'your dates'}.</p>
+            <p>We check the board is free for {f.start && f.end ? <>{fmtDate(f.start)} to {fmtDate(f.end)}</> : 'your dates'}, then email you our quotation.</p>
             <div className="rd-journey"><Journey active={1} /></div>
             <div className="rd-actions">
               <a href="/dashboard/agency/requests" className="rd-primary">Track it in My Requests</a>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import type { DemoRole } from '@/lib/constants';
@@ -104,6 +104,10 @@ export default function OnboardingWizard({ role, userName }: { role: DemoRole; u
   const [city,        setCity]        = useState('');
   const [phone,       setPhone]       = useState('');
   const [salesContactName, setSalesContactName] = useState('');
+  // Continue saves over the network; a second tap while it saves used to
+  // move two steps, past the last one, and crash the page.
+  const saving = useRef(false);
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (role === 'admin' || !steps.length) return;
@@ -117,7 +121,20 @@ export default function OnboardingWizard({ role, userName }: { role: DemoRole; u
   }
 
   async function saveAndNext() {
+    if (saving.current) return;
+    saving.current = true;
+    setBusy(true);
+    try {
+      await saveStep();
+    } finally {
+      saving.current = false;
+      setBusy(false);
+    }
+  }
+
+  async function saveStep() {
     const current = steps[step];
+    if (!current) return;
 
     if (role === 'agency' && current.id === 'profile') {
       if (companyName.trim()) {
@@ -152,7 +169,7 @@ export default function OnboardingWizard({ role, userName }: { role: DemoRole; u
     if (step < steps.length - 1) {
       setAnimDir('forward');
       setAnimKey(k => k + 1);
-      setStep(s => s + 1);
+      setStep(s => Math.min(s + 1, steps.length - 1));
     } else {
       dismiss();
     }
@@ -173,7 +190,7 @@ export default function OnboardingWizard({ role, userName }: { role: DemoRole; u
 
   if (!visible || !steps.length) return null;
 
-  const current  = steps[step];
+  const current  = steps[Math.min(step, steps.length - 1)];
   const isLast   = step === steps.length - 1;
   const actions  = ACTIONS[role];
   const firstName = (userName || '').split(' ')[0] || 'there';
@@ -434,14 +451,14 @@ export default function OnboardingWizard({ role, userName }: { role: DemoRole; u
               </button>
 
               {!isLast && (
-                <button className="wiz-btn" onClick={saveAndNext}
+                <button className="wiz-btn" onClick={saveAndNext} disabled={busy}
                   style={{
                     background: '#1B4F8A', color: '#fff', border: 'none',
                     borderRadius: 10, padding: '11px 24px', fontSize: '0.9375rem',
-                    fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit',
-                    boxShadow: '0 4px 16px rgba(27,79,138,0.3)',
+                    fontWeight: 700, cursor: busy ? 'wait' : 'pointer', fontFamily: 'inherit',
+                    boxShadow: '0 4px 16px rgba(27,79,138,0.3)', opacity: busy ? 0.7 : 1,
                   }}>
-                  Continue →
+                  {busy ? 'Saving…' : 'Continue →'}
                 </button>
               )}
 

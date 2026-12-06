@@ -420,8 +420,8 @@ export async function emailRequestConfirmation(to: string, r: RequestEmailInfo, 
     `We've received your request for ${esc(r.boardName)}`,
     `${h1('Request received')}
      ${lead(ownerOnPlatform
-       ? `We've sent your request to the media owner. You'll get an email as soon as they reply with availability and a price.`
-       : `This board's owner isn't on the platform yet, so our team will contact them for you. You'll get an email as soon as we have availability and a price.`)}
+       ? `We've sent your request to the media owner. Once they confirm the board is free, we'll email you our quotation.`
+       : `This board's owner isn't on the platform yet, so our team will contact them for you. Once the board is confirmed free, we'll email you our quotation.`)}
      ${requestTable(r)}
      ${btn('Track your request', `${APP_URL}/dashboard/agency/requests`)}`,
   );
