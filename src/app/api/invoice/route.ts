@@ -8,13 +8,28 @@ const supabase = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY!
 );
 
-// Demand-side-only service fee — board owners are never charged a
-// commission and receive their full agreed rate. Matches the AdQuick
-// model: free forever for media owners, fee charged only to
-// agencies/advertisers for the convenience of the platform. This used to
-// be a 12% deduction taken from BOTH sides (agency paid +12%, owner
-// received -12%), netting the platform ~24% per booking — fixed.
-const PLATFORM_SERVICE_FEE = 0.10;
+// No percentage fee on these documents (product owner, 2026-12-12). The
+// platform's margin is the difference between the buyer's price and the
+// owner's price, set per line on the quotation. Owners always receive their
+// full price; buyers pay the price they agreed to.
+
+// Bookings made from a quotation carry no price on the row (owners can read
+// it). Their prices live in booking_financials: the buyer's selling price
+// and the owner's own price for that board line.
+type Financials = { months: number; owner_net_monthly: number; sell_monthly: number; owner_cost_total: number; sell_total: number };
+
+type Amounts = { rate: number; months: number; subtotal: number; quotationRef: string | null };
+
+function amountsFor(booking: { agreed_rate?: number | null; offered_rate?: number | null; duration_months?: number | null }, type: 'agency' | 'owner', fin: Financials | null, quotationRef: string | null): Amounts {
+  if (fin) {
+    return type === 'agency'
+      ? { rate: Number(fin.sell_monthly), months: Number(fin.months), subtotal: Number(fin.sell_total), quotationRef }
+      : { rate: Number(fin.owner_net_monthly), months: Number(fin.months), subtotal: Number(fin.owner_cost_total), quotationRef };
+  }
+  const rate = Number(booking.agreed_rate || booking.offered_rate || 0);
+  const months = Number(booking.duration_months || 1);
+  return { rate, months, subtotal: rate * months, quotationRef };
+}
 
 function formatNaira(n: number) {
   return '₦' + n.toLocaleString('en-NG', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
@@ -77,7 +92,25 @@ export async function GET(req: NextRequest) {
 
     if (!authorized) return unauthorized();
 
-    const pdfBuffer = await generateInvoicePDF(booking, type);
+    let fin: Financials | null = null;
+    let quotationRef: string | null = null;
+    if (booking.quotation_id) {
+      const [{ data: f }, { data: q }] = await Promise.all([
+        supabase.from('booking_financials')
+          .select('months, owner_net_monthly, sell_monthly, owner_cost_total, sell_total')
+          .eq('booking_id', booking.id).maybeSingle(),
+        supabase.from('quotations').select('ref').eq('id', booking.quotation_id).maybeSingle(),
+      ]);
+      fin = (f as Financials | null) ?? null;
+      quotationRef = (q as { ref: string } | null)?.ref ?? null;
+      // A quotation booking without its price record would print ₦0 — refuse
+      // rather than send a wrong document.
+      if (!fin) {
+        return NextResponse.json({ error: 'The price for this booking could not be found. Please contact the OOH Platform team.' }, { status: 409 });
+      }
+    }
+
+    const pdfBuffer = await generateInvoicePDF(booking, type, amountsFor(booking, type, fin, quotationRef));
 
     const invNo = invoiceNumber(booking.id, booking.created_at);
 
@@ -96,7 +129,7 @@ export async function GET(req: NextRequest) {
 
 // ── PDF Generation ───────────────────────────────────────────────────────────
 
-async function generateInvoicePDF(booking: any, type: 'agency' | 'owner'): Promise<Buffer> {
+async function generateInvoicePDF(booking: any, type: 'agency' | 'owner', amounts: Amounts): Promise<Buffer> {
   const PDFDocument = (await import('pdfkit')).default;
   const chunks: Buffer[] = [];
 
@@ -113,12 +146,9 @@ async function generateInvoicePDF(booking: any, type: 'agency' | 'owner'): Promi
     const campaign = booking.campaigns || {};
     const board    = booking.boards    || {};
 
-    const rate         = booking.agreed_rate || booking.offered_rate || 0;
-    const months       = booking.duration_months || 1;
-    const mediaSubtotal = rate * months;
-    const serviceFee    = Math.round(mediaSubtotal * PLATFORM_SERVICE_FEE);
-    const ownerPayout   = mediaSubtotal; // owners are never charged — full agreed rate, no deduction
-    const agencyTotal   = mediaSubtotal + serviceFee; // agency pays media + platform service fee
+    const { rate, months, subtotal: mediaSubtotal, quotationRef } = amounts;
+    const ownerPayout   = mediaSubtotal; // owners are never charged — their full price
+    const agencyTotal   = mediaSubtotal; // buyer pays the agreed price, no fee added
     const invNo        = invoiceNumber(booking.id, booking.created_at);
     const issueDate    = formatDate(new Date().toISOString());
     const dueDate      = formatDate(new Date(Date.now() + 30 * 86400000).toISOString());
@@ -246,7 +276,6 @@ async function generateInvoicePDF(booking: any, type: 'agency' | 'owner'): Promi
       type === 'agency'
         ? [
             { label: 'Media subtotal',       value: formatNaira(mediaSubtotal) },
-            { label: `Platform service fee (${(PLATFORM_SERVICE_FEE * 100).toFixed(0)}%)`, value: formatNaira(serviceFee) },
             { label: 'TOTAL DUE',            value: formatNaira(agencyTotal), bold: true, highlight: true },
           ]
         : [
@@ -307,6 +336,7 @@ Ref: ${invNo}`)
       ['Location',  `${board.address || ''}, ${board.city || ''}`],
       ['Dimensions',board.width && board.height ? `${board.width}m × ${board.height}m` : '—'],
       ['Booking ID',booking.id.slice(0, 8).toUpperCase()],
+      ...(quotationRef ? [['Quotation', quotationRef]] : []),
     ];
     const dColW = (W - M * 2) / 2;
     details.forEach(([label, val], i) => {

@@ -124,15 +124,17 @@ type AgentPayoutRow = {
   owner: { full_name: string | null; company_name: string | null } | null;
 };
 
+// Per-booking prices for bookings made from a quotation (booking_financials,
+// admins only). Those booking rows carry no price themselves.
+type BookingFinancials = { sell_monthly: number; sell_total: number; owner_cost_total: number; platform_revenue: number };
+
 type AdminSettings = {
-  commissionRate: number;
   platformName: string;
   maintenanceMode: boolean;
   alertEmail: string;
 };
 
 const DEFAULT_SETTINGS: AdminSettings = {
-  commissionRate: 12,
   platformName: 'OOH Platform',
   maintenanceMode: false,
   alertEmail: '',
@@ -224,6 +226,7 @@ type AdminTab = 'overview' | 'inventory' | 'bookings' | 'users' | 'compliance' |
 function AdminContent() {
   const [boards, setBoards] = useState<Board[]>([]);
   const [bookings, setBookings] = useState<Booking[]>([]);
+  const [financials, setFinancials] = useState<Record<string, BookingFinancials>>({});
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [compliance, setCompliance] = useState<ComplianceCheck[]>([]);
   const [profiles, setProfiles] = useState<Profile[]>([]);
@@ -346,7 +349,21 @@ function AdminContent() {
       // a whole tab (Users, in particular) just stayed empty with no
       // indication why — log each so it's at least visible in devtools.
       if (bookRes.error) console.error('[admin] bookings fetch failed:', bookRes.error.message);
-      if (bookRes.data) setBookings(bookRes.data as unknown as Booking[]);
+      if (bookRes.data) {
+        const rows = bookRes.data as unknown as Booking[];
+        setBookings(rows);
+        const ids = rows.map(r => r.id);
+        if (ids.length > 0) {
+          supabase.from('booking_financials').select('booking_id, sell_monthly, sell_total, owner_cost_total, platform_revenue').in('booking_id', ids)
+            .then(({ data, error }) => {
+              if (error) { console.error('[admin] booking_financials fetch failed:', error.message); return; }
+              setFinancials(Object.fromEntries(((data as (BookingFinancials & { booking_id: string })[]) || []).map(f => [f.booking_id, {
+                sell_monthly: Number(f.sell_monthly), sell_total: Number(f.sell_total),
+                owner_cost_total: Number(f.owner_cost_total), platform_revenue: Number(f.platform_revenue),
+              }])));
+            });
+        }
+      }
       if (campRes.error) console.error('[admin] campaigns fetch failed:', campRes.error.message);
       if (campRes.data) setCampaigns(campRes.data as Campaign[]);
       if (compRes.error) console.error('[admin] compliance fetch failed:', compRes.error.message);
@@ -630,11 +647,19 @@ function AdminContent() {
   }
 
   // ── Derived KPIs ───────────────────────────────────────────────────────
-  const commRate = settings.commissionRate / 100;
-  const totalGMV = bookings
-    .filter(b => b.agreed_rate && ['agreed', 'signed', 'live', 'completed'].includes(b.status))
-    .reduce((s, b) => s + (b.agreed_rate || 0) * (b.duration_months || 1), 0);
-  const platformCommission = Math.round(totalGMV * commRate);
+  // What a deal is worth. Quotation bookings: buyer price, owner price and our
+  // margin from booking_financials. Other bookings: one agreed price, paid in
+  // full to the owner, no margin recorded (no percentage fee is charged).
+  const dealOf = (b: Booking) => {
+    const f = financials[b.id];
+    if (f) return { monthly: f.sell_monthly, gmv: f.sell_total, ownerCost: f.owner_cost_total, margin: f.platform_revenue };
+    const gmv = (b.agreed_rate || 0) * (b.duration_months || 1);
+    return { monthly: b.agreed_rate || 0, gmv, ownerCost: gmv, margin: 0 };
+  };
+  const confirmedDeals = bookings.filter(b => ['agreed', 'signed', 'live', 'completed'].includes(b.status) && dealOf(b).gmv > 0);
+  const totalGMV = confirmedDeals.reduce((s, b) => s + dealOf(b).gmv, 0);
+  const totalOwnerPayouts = confirmedDeals.reduce((s, b) => s + dealOf(b).ownerCost, 0);
+  const platformCommission = Math.round(confirmedDeals.reduce((s, b) => s + dealOf(b).margin, 0));
 
   const liveBookings = bookings.filter(b => ['live', 'agreed', 'signed'].includes(b.status));
   const pendingBookings = bookings.filter(b => ['pending', 'negotiating'].includes(b.status));
@@ -689,9 +714,9 @@ function AdminContent() {
       const value = bookings
         .filter(b => {
           const bd = new Date(b.created_at);
-          return bd.getFullYear() === d.getFullYear() && bd.getMonth() === d.getMonth() && b.agreed_rate;
+          return bd.getFullYear() === d.getFullYear() && bd.getMonth() === d.getMonth();
         })
-        .reduce((s, b) => s + (b.agreed_rate || 0) * (b.duration_months || 1), 0);
+        .reduce((s, b) => s + dealOf(b).gmv, 0);
       return { label, value: Math.round(value / 1000) }; // in ₦K
     });
   })();
@@ -712,9 +737,9 @@ function AdminContent() {
   // Revenue by city
   const revenueByCity = (() => {
     const map: Record<string, number> = {};
-    bookings.filter(b => b.agreed_rate).forEach(b => {
+    bookings.filter(b => dealOf(b).gmv > 0).forEach(b => {
       const city = b.boards?.city || 'Unknown';
-      map[city] = (map[city] || 0) + (b.agreed_rate || 0) * (b.duration_months || 1);
+      map[city] = (map[city] || 0) + dealOf(b).gmv;
     });
     return Object.entries(map).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([label, value]) => ({ label, value: Math.round(value / 1000) }));
   })();
@@ -1149,8 +1174,8 @@ function AdminContent() {
                       <td style={{ padding: '12px 16px', fontFamily: 'monospace', fontSize: '0.8125rem', color: '#475569', whiteSpace: 'nowrap' }}>
                         {formatNaira(b.offered_rate)}<span style={{ fontSize: '0.6875rem', color: '#94A3B8' }}>/mo</span>
                       </td>
-                      <td style={{ padding: '12px 16px', fontFamily: 'monospace', fontSize: '0.875rem', fontWeight: 700, color: b.agreed_rate ? '#10B981' : '#CBD5E1', whiteSpace: 'nowrap' }}>
-                        {b.agreed_rate ? <>{formatNaira(b.agreed_rate)}<span style={{ fontSize: '0.6875rem', fontWeight: 400, color: '#94A3B8' }}>/mo</span></> : '—'}
+                      <td style={{ padding: '12px 16px', fontFamily: 'monospace', fontSize: '0.875rem', fontWeight: 700, color: dealOf(b).monthly ? '#10B981' : '#CBD5E1', whiteSpace: 'nowrap' }}>
+                        {dealOf(b).monthly ? <>{formatNaira(dealOf(b).monthly)}<span style={{ fontSize: '0.6875rem', fontWeight: 400, color: '#94A3B8' }}>/mo</span></> : '—'}
                       </td>
                       <td style={{ padding: '12px 16px', fontSize: '0.75rem', color: '#475569', whiteSpace: 'nowrap' }}>
                         {b.start_date && b.end_date ? `${formatDate(b.start_date)} → ${formatDate(b.end_date)}` : '—'}
@@ -1167,7 +1192,7 @@ function AdminContent() {
                   <p style={{ fontSize: '1rem', fontWeight: 800, color: '#10B981', fontFamily: 'monospace', margin: 0 }}>{formatNaira(totalGMV)}</p>
                 </div>
                 <div>
-                  <p style={{ fontSize: '0.6875rem', color: '#94A3B8', margin: '0 0 2px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Platform fee ({settings.commissionRate}%)</p>
+                  <p style={{ fontSize: '0.6875rem', color: '#94A3B8', margin: '0 0 2px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Our margin</p>
                   <p style={{ fontSize: '1rem', fontWeight: 800, color: '#DC2626', fontFamily: 'monospace', margin: 0 }}>{formatNaira(platformCommission)}</p>
                 </div>
                 <div>
@@ -1399,13 +1424,13 @@ function AdminContent() {
               <p style={{ fontSize: '0.6875rem', color: '#CBD5E1', margin: 0 }}>Total value of all agreed bookings</p>
             </div>
             <div style={{ background: '#0F172A', border: '1px solid #1E293B', borderRadius: 12, padding: '20px' }}>
-              <p style={{ fontSize: '0.6875rem', fontWeight: 600, color: 'rgba(255,255,255,0.4)', textTransform: 'uppercase', letterSpacing: '0.07em', margin: '0 0 8px' }}>Platform Revenue ({settings.commissionRate}%)</p>
+              <p style={{ fontSize: '0.6875rem', fontWeight: 600, color: 'rgba(255,255,255,0.4)', textTransform: 'uppercase', letterSpacing: '0.07em', margin: '0 0 8px' }}>Platform Revenue</p>
               <p style={{ fontSize: '2rem', fontWeight: 800, color: '#F59E0B', letterSpacing: '-0.03em', margin: '0 0 4px', fontFamily: 'monospace' }}>{formatNaira(platformCommission)}</p>
-              <p style={{ fontSize: '0.6875rem', color: 'rgba(255,255,255,0.25)', margin: 0 }}>Service fee charged to agencies, on top of GMV</p>
+              <p style={{ fontSize: '0.6875rem', color: 'rgba(255,255,255,0.25)', margin: 0 }}>Buyer price minus owner price, from quotations</p>
             </div>
             <div style={{ background: '#fff', border: '1px solid #E8EDF2', borderRadius: 12, padding: '20px' }}>
-              <p style={{ fontSize: '0.6875rem', fontWeight: 600, color: '#94A3B8', textTransform: 'uppercase', letterSpacing: '0.07em', margin: '0 0 8px' }}>Owner Payouts (100%)</p>
-              <p style={{ fontSize: '2rem', fontWeight: 800, color: '#7C3AED', letterSpacing: '-0.03em', margin: '0 0 4px', fontFamily: 'monospace' }}>{formatNaira(totalGMV)}</p>
+              <p style={{ fontSize: '0.6875rem', fontWeight: 600, color: '#94A3B8', textTransform: 'uppercase', letterSpacing: '0.07em', margin: '0 0 8px' }}>Owner Payouts</p>
+              <p style={{ fontSize: '2rem', fontWeight: 800, color: '#7C3AED', letterSpacing: '-0.03em', margin: '0 0 4px', fontFamily: 'monospace' }}>{formatNaira(totalOwnerPayouts)}</p>
               <p style={{ fontSize: '0.6875rem', color: '#CBD5E1', margin: 0 }}>Owed to board owners — full amount, never a fee</p>
             </div>
           </div>
@@ -1414,9 +1439,9 @@ function AdminContent() {
           <div className="table-scroll" style={{ background: '#fff', border: '1px solid #E8EDF2', borderRadius: 12, overflow: 'hidden' }}>
             <div style={{ padding: '14px 20px', borderBottom: '1px solid #F1F5F9' }}>
               <h2 style={{ fontSize: '0.9375rem', fontWeight: 600, color: '#0F172A', margin: '0 0 2px' }}>Revenue breakdown by deal</h2>
-              <p style={{ fontSize: '0.75rem', color: '#94A3B8', margin: 0 }}>Commission earned per agreed booking</p>
+              <p style={{ fontSize: '0.75rem', color: '#94A3B8', margin: 0 }}>What the buyer pays, what the owner gets, and our margin, per agreed booking</p>
             </div>
-            {bookings.filter(b => b.agreed_rate).length === 0 ? (
+            {confirmedDeals.length === 0 ? (
               <div style={{ padding: '3rem', textAlign: 'center' }}>
                 <p style={{ fontSize: '0.875rem', color: '#94A3B8', margin: 0 }}>No agreed deals yet</p>
               </div>
@@ -1424,15 +1449,14 @@ function AdminContent() {
               <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                 <thead>
                   <tr style={{ background: '#F8FAFC' }}>
-                    {['Deal', 'Board', 'Monthly rate', 'Duration', 'GMV', `Platform fee (${settings.commissionRate}%)`, 'Status'].map(h => (
+                    {['Deal', 'Board', 'Duration', 'Buyer pays', 'Owner gets', 'Our margin', 'Status'].map(h => (
                       <th key={h} style={{ padding: '10px 16px', fontSize: '0.6875rem', fontWeight: 700, color: '#94A3B8', textTransform: 'uppercase', letterSpacing: '0.07em', textAlign: 'left', borderBottom: '1px solid #F1F5F9', whiteSpace: 'nowrap' }}>{h}</th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
-                  {bookings.filter(b => b.agreed_rate).map((b, i) => {
-                    const gmv = (b.agreed_rate || 0) * (b.duration_months || 1);
-                    const comm = Math.round(gmv * commRate);
+                  {confirmedDeals.map((b, i) => {
+                    const deal = dealOf(b);
                     return (
                       <tr key={b.id} className="row-hover fade" style={{ borderBottom: '1px solid #F8FAFC', background: '#fff', animationDelay: `${i * 0.04}s` }}>
                         <td style={{ padding: '12px 16px', fontSize: '0.8125rem', fontWeight: 500, color: '#475569' }}>{b.campaigns?.name || '—'}</td>
@@ -1440,12 +1464,10 @@ function AdminContent() {
                           <p style={{ fontSize: '0.875rem', fontWeight: 600, color: '#0F172A', margin: '0 0 2px' }}>{b.boards?.name || '—'}</p>
                           <p style={{ fontSize: '0.6875rem', color: '#94A3B8', margin: 0 }}>{b.boards?.city || ''}</p>
                         </td>
-                        <td style={{ padding: '12px 16px', fontFamily: 'monospace', fontSize: '0.875rem', fontWeight: 700, color: '#0F172A', whiteSpace: 'nowrap' }}>
-                          {formatNaira(b.agreed_rate)}<span style={{ fontSize: '0.6875rem', fontWeight: 400, color: '#94A3B8' }}>/mo</span>
-                        </td>
                         <td style={{ padding: '12px 16px', fontSize: '0.8125rem', color: '#475569' }}>{b.duration_months ? `${b.duration_months} mo` : '—'}</td>
-                        <td style={{ padding: '12px 16px', fontFamily: 'monospace', fontSize: '0.875rem', fontWeight: 700, color: '#10B981', whiteSpace: 'nowrap' }}>{formatNaira(gmv)}</td>
-                        <td style={{ padding: '12px 16px', fontFamily: 'monospace', fontSize: '0.875rem', fontWeight: 800, color: '#F59E0B', whiteSpace: 'nowrap' }}>{formatNaira(comm)}</td>
+                        <td style={{ padding: '12px 16px', fontFamily: 'monospace', fontSize: '0.875rem', fontWeight: 700, color: '#10B981', whiteSpace: 'nowrap' }}>{formatNaira(deal.gmv)}</td>
+                        <td style={{ padding: '12px 16px', fontFamily: 'monospace', fontSize: '0.875rem', fontWeight: 700, color: '#7C3AED', whiteSpace: 'nowrap' }}>{formatNaira(deal.ownerCost)}</td>
+                        <td style={{ padding: '12px 16px', fontFamily: 'monospace', fontSize: '0.875rem', fontWeight: 800, color: '#F59E0B', whiteSpace: 'nowrap' }}>{formatNaira(deal.margin)}</td>
                         <td style={{ padding: '12px 16px' }}><StatusPill status={b.status} /></td>
                       </tr>
                     );
@@ -1453,8 +1475,9 @@ function AdminContent() {
                 </tbody>
                 <tfoot>
                   <tr style={{ background: '#F8FAFC', borderTop: '2px solid #E8EDF2' }}>
-                    <td colSpan={4} style={{ padding: '12px 16px', fontSize: '0.8125rem', fontWeight: 700, color: '#0F172A' }}>Platform totals</td>
+                    <td colSpan={3} style={{ padding: '12px 16px', fontSize: '0.8125rem', fontWeight: 700, color: '#0F172A' }}>Platform totals</td>
                     <td style={{ padding: '12px 16px', fontFamily: 'monospace', fontSize: '0.9375rem', fontWeight: 800, color: '#10B981' }}>{formatNaira(totalGMV)}</td>
+                    <td style={{ padding: '12px 16px', fontFamily: 'monospace', fontSize: '0.9375rem', fontWeight: 800, color: '#7C3AED' }}>{formatNaira(totalOwnerPayouts)}</td>
                     <td style={{ padding: '12px 16px', fontFamily: 'monospace', fontSize: '0.9375rem', fontWeight: 800, color: '#F59E0B' }}>{formatNaira(platformCommission)}</td>
                     <td />
                   </tr>
@@ -1675,36 +1698,18 @@ function AdminContent() {
       {activeTab === 'settings' && (
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, alignItems: 'start' }}>
 
-          {/* Platform service fee settings */}
+          {/* How we earn — no percentage fee; the margin is set per quotation */}
           <div style={{ background: '#fff', border: '1px solid #E8EDF2', borderRadius: 12, padding: '20px 24px' }}>
-            <h2 style={{ fontSize: '1rem', fontWeight: 700, color: '#0F172A', margin: '0 0 4px' }}>Platform service fee</h2>
+            <h2 style={{ fontSize: '1rem', fontWeight: 700, color: '#0F172A', margin: '0 0 4px' }}>How we earn</h2>
             <p style={{ fontSize: '0.8125rem', color: '#94A3B8', margin: '0 0 20px' }}>
-              Charged to agencies on top of media spend. Board owners are never charged — they always receive 100% of the agreed rate.
+              No percentage fee is added to invoices. Our margin is the difference between the buyer&apos;s price and the owner&apos;s price, set on each quotation. Board owners always receive their full price.
             </p>
-
-            <div style={{ marginBottom: 20 }}>
-              <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: '#374151', marginBottom: 6 }}>Service fee rate (%)</label>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <input
-                  type="range" min={5} max={30} step={1}
-                  value={settings.commissionRate}
-                  onChange={e => setSettings(s => ({ ...s, commissionRate: parseInt(e.target.value) }))}
-                  style={{ flex: 1, accentColor: '#DC2626' }}
-                />
-                <span style={{ minWidth: 48, textAlign: 'center', fontSize: '1.25rem', fontWeight: 800, color: '#DC2626', fontFamily: 'monospace' }}>
-                  {settings.commissionRate}%
-                </span>
-              </div>
-              <p style={{ fontSize: '0.6875rem', color: '#94A3B8', margin: '6px 0 0' }}>
-                At {settings.commissionRate}%, platform earns {formatNaira(platformCommission)} on current GMV of {formatNaira(totalGMV)} — added to what agencies pay, not deducted from owners.
-              </p>
-            </div>
 
             <div style={{ background: '#F8FAFC', borderRadius: 10, padding: '14px 16px', display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12 }}>
               {[
-                { label: 'Owner receives', value: formatNaira(totalGMV), color: '#7C3AED' },
-                { label: 'Platform fee revenue', value: formatNaira(platformCommission), color: '#DC2626' },
-                { label: 'Agency pays', value: formatNaira(totalGMV + platformCommission), color: '#0F172A' },
+                { label: 'Buyers pay', value: formatNaira(totalGMV), color: '#0F172A' },
+                { label: 'Owners receive', value: formatNaira(totalOwnerPayouts), color: '#7C3AED' },
+                { label: 'Our margin', value: formatNaira(platformCommission), color: '#DC2626' },
               ].map(item => (
                 <div key={item.label}>
                   <p style={{ fontSize: '0.6875rem', color: '#94A3B8', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', margin: '0 0 4px' }}>{item.label}</p>
