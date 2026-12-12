@@ -122,6 +122,7 @@ src/
 supabase/migrations/   Every database change, numbered in order (001 to 070)
 scripts/               Test, backup and data scripts (see "Testing")
 public/                Images, icons, and the service worker (sw.js)
+supabase/legacy/       The original table setup, from before numbered migrations (see its README)
 docs/                  Extra notes (ACTIVITY_HOOKS.md: what writes to the activity log)
 ```
 
