@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 import { supabase } from '@/lib/supabase';
 
@@ -34,12 +35,12 @@ export default function ForgotPasswordPage() {
 
         {/* Logo */}
         <div style={{ textAlign: 'center', marginBottom: 32 }}>
-          <a href="/" style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+          <Link href="/" style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
             <div style={{ width: 36, height: 36, borderRadius: 10, background: '#1B4F8A', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <div style={{ width: 6, height: 6, borderRadius: '50%', background: '#F59E0B' }} />
             </div>
             <span style={{ fontSize: '1rem', fontWeight: 700, color: '#0F172A', letterSpacing: '-0.02em' }}>OOH Platform</span>
-          </a>
+          </Link>
         </div>
 
         <div style={{ background: '#fff', border: '1px solid #E8EDF2', borderRadius: 16, padding: '32px 28px' }}>
@@ -54,9 +55,9 @@ export default function ForgotPasswordPage() {
               <p style={{ fontSize: '0.875rem', color: '#64748B', lineHeight: 1.6, margin: '0 0 20px' }}>
                 We sent a password reset link to <strong style={{ color: '#0F172A' }}>{email}</strong>. Check your spam folder if you don&apos;t see it.
               </p>
-              <a href="/" style={{ display: 'inline-block', padding: '9px 20px', background: '#1B4F8A', color: '#fff', borderRadius: 8, fontSize: '0.875rem', fontWeight: 600, textDecoration: 'none' }}>
+              <Link href="/" style={{ display: 'inline-block', padding: '9px 20px', background: '#1B4F8A', color: '#fff', borderRadius: 8, fontSize: '0.875rem', fontWeight: 600, textDecoration: 'none' }}>
                 Back to sign in
-              </a>
+              </Link>
             </div>
           ) : (
             <>
@@ -104,7 +105,7 @@ export default function ForgotPasswordPage() {
         </div>
 
         <p style={{ textAlign: 'center', fontSize: '0.8125rem', color: '#94A3B8', marginTop: 16 }}>
-          <a href="/" style={{ color: '#1B4F8A', fontWeight: 500, textDecoration: 'none' }}>← Back to sign in</a>
+          <Link href="/" style={{ color: '#1B4F8A', fontWeight: 500, textDecoration: 'none' }}>← Back to sign in</Link>
         </p>
       </div>
       <style>{`@keyframes spin { to { transform: rotate(360deg); } } * { box-sizing: border-box; }`}</style>

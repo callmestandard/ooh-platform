@@ -90,8 +90,6 @@ export default function BoardsMapPage() {
   const [audienceProfiles, setAudienceProfiles]     = useState<Record<string, AudienceProfile>>({});
   const [enrichedCount, setEnrichedCount]           = useState(0);
 
-  useEffect(() => { fetchBoards(); }, []);
-  useEffect(() => { applyFilters(); }, [boards, filters, audienceProfiles]);
 
   async function fetchBoards() {
     const { data } = await supabase
@@ -104,6 +102,7 @@ export default function BoardsMapPage() {
     setBoards(list);
     setLoading(false);
   }
+  useEffect(() => { fetchBoards(); }, []);
 
   function applyFilters() {
     let result = [...boards];
@@ -125,6 +124,7 @@ export default function BoardsMapPage() {
     }
     setFilteredBoards(result);
   }
+  useEffect(() => { applyFilters(); }, [boards, filters, audienceProfiles]);
 
   function updateFilter(key: keyof Filters, value: string) {
     setFilters(prev => ({ ...prev, [key]: value }));
@@ -157,7 +157,6 @@ export default function BoardsMapPage() {
     decommissioned: boards.filter(b => b.status === 'decommissioned').length,
   };
 
-  const rightPanelOpen = !!selectedBoard || !!bookingBoard || !!searchPin;
 
   return (
     <div style={{ fontFamily: "'Inter', -apple-system, sans-serif", display: 'flex', flexDirection: 'column', height: 'calc(100vh - 56px)' }}>
@@ -305,7 +304,7 @@ export default function BoardsMapPage() {
               </div>
               {enrichedCount === 0 && (
                 <p style={{ fontSize: '0.6875rem', color: '#94A3B8', margin: '0 0 8px 4px', lineHeight: 1.4 }}>
-                  Open a board and click "Enrich" to enable audience filters.
+                  Open a board and click &quot;Enrich&quot; to enable audience filters.
                 </p>
               )}
               {AUDIENCE_FILTERS.map(({ value, label, icon }) => (

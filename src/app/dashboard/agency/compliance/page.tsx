@@ -332,7 +332,7 @@ export default function CompliancePage() {
           <button
             key={tab.key}
             className="tab-btn"
-            onClick={() => setActiveTab(tab.key as any)}
+            onClick={() => setActiveTab(tab.key as typeof activeTab)}
             style={{
               padding: '7px 16px', borderRadius: '8px', fontSize: '0.8125rem', fontWeight: 500,
               background: activeTab === tab.key ? '#fff' : 'transparent',
@@ -441,7 +441,7 @@ export default function CompliancePage() {
                   </div>
                   {check.notes && (
                     <p style={{ fontSize: '0.75rem', color: '#64748B', margin: '8px 0 0', fontStyle: 'italic' }}>
-                      "{check.notes}"
+                      &quot;{check.notes}&quot;
                     </p>
                   )}
                 </div>
@@ -495,7 +495,7 @@ export default function CompliancePage() {
 
                 {selectedCheck.notes && (
                   <div style={{ marginTop: '10px', background: '#FFFBEB', borderRadius: '8px', padding: '8px 10px' }}>
-                    <p style={{ fontSize: '0.6875rem', color: '#92400E', margin: 0 }}>"{selectedCheck.notes}"</p>
+                    <p style={{ fontSize: '0.6875rem', color: '#92400E', margin: 0 }}>&quot;{selectedCheck.notes}&quot;</p>
                   </div>
                 )}
 
@@ -701,7 +701,6 @@ export default function CompliancePage() {
               <p style={{ fontSize: '0.8125rem', color: '#64748B', margin: 0 }}>All compliance checks are clear</p>
             </div>
           ) : checks.filter(c => c.status === 'flagged').map((check, i, arr) => {
-            const cfg = STATUS_CONFIG.flagged;
             return (
               <div key={check.id} style={{ padding: '16px 20px', borderBottom: i < arr.length - 1 ? '1px solid #FEF2F2' : 'none', background: '#FFFAFA' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
@@ -714,7 +713,7 @@ export default function CompliancePage() {
                     </p>
                     {check.notes && (
                       <p style={{ fontSize: '0.75rem', color: '#DC2626', margin: 0, fontStyle: 'italic' }}>
-                        "{check.notes}"
+                        &quot;{check.notes}&quot;
                       </p>
                     )}
                   </div>

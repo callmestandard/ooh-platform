@@ -10,6 +10,9 @@ const supabase = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
 );
 
+// The board a check belongs to, as read through the booking.
+type VerifyBoard = { name: string | null; address: string | null; city: string | null; state: string | null; format: string | null; latitude: number | null; longitude: number | null };
+
 type AIResult = {
   is_billboard_photo: boolean;
   creative_visible: boolean;
@@ -66,7 +69,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'No photo to verify' }, { status: 400 });
   }
 
-  const board = (check.bookings as any)?.boards;
+  const board = (check.bookings as { boards?: VerifyBoard | null } | null)?.boards;
 
   // GPS distance check
   let gpsNote = 'No GPS data submitted.';

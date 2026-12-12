@@ -36,8 +36,8 @@ export default function GeneratePOEDeck({ campaignId, campaignName, clientName, 
       a.download = `POE_${campaignName.replace(/\s+/g, '_')}.${format === 'pptx' ? 'pptx' : 'pdf'}`;
       a.click();
       URL.revokeObjectURL(url);
-    } catch (e: any) {
-      setError(e.message);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not create the deck. Please try again.');
     } finally {
       setLoading(null);
     }

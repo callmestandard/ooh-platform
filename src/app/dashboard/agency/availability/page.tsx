@@ -38,11 +38,6 @@ type CalendarCell = {
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-const FORMAT_LABELS: Record<string, string> = {
-  billboard: 'Billboard', unipole: 'Unipole', gantry: 'Gantry',
-  bridge_panel: 'Bridge Panel', wall_drape: 'Wall Drape',
-};
-
 
 function isoDate(d: Date) {
   return d.toISOString().slice(0, 10);

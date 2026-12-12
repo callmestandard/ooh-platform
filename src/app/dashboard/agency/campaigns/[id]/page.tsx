@@ -1,8 +1,7 @@
 'use client';
 
-import GeneratePOEDeck from '@/components/poe/GeneratePOEDeck';
 import SharePOELink from '@/components/poe/SharePOELink';
-import POETracker from '@/components/poe/POETracker';
+import POETracker, { type POECompliance } from '@/components/poe/POETracker';
 import { createNotification } from '@/lib/notifications';
 import { getActivityActor, logActivity } from '@/lib/activity-log';
 import CampaignActivityTimeline from '@/components/activity/CampaignActivityTimeline';
@@ -16,7 +15,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { formatNaira, formatDate } from '@/lib/utils';
 import { getMarketRate, type MarketRate } from '@/lib/rate-intelligence';
-import { computeTrustBadge, TrustBadgePill, type TrustBadge } from '@/lib/agent-listings';
+import { computeTrustBadge, TrustBadgePill, type TrustBadge, type ActiveListingRow } from '@/lib/agent-listings';
 import PrintStatusPanel from '@/components/print/PrintStatusPanel';
 import { fetchBoardPreferences, applyVendorPreferences } from '@/lib/vendor-preferences';
 import { listMakegoodsForBookings, createMakegood, makegoodFromSwap, isUnresolved, isOverdue, isUnappliedCredit, type Makegood } from '@/lib/makegoods';
@@ -170,7 +169,7 @@ export default function CampaignPlanPage() {
   const [boardSearch, setBoardSearch] = useState('');
   const [editingItem, setEditingItem] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [complianceByBooking, setComplianceByBooking] = useState<Record<string, any>>({});
+  const [complianceByBooking, setComplianceByBooking] = useState<Record<string, POECompliance>>({});
   const [creativesByBooking, setCreativesByBooking] = useState<Record<string, CreativeUpload>>({});
   const [uploadingFor, setUploadingFor] = useState<PlanItem | null>(null);
   const { toast: showToast } = useToast();
@@ -374,8 +373,8 @@ export default function CampaignPlanPage() {
             supabase.from('creative_uploads').select('*').in('booking_id', items.map(i => i.id)).order('created_at', { ascending: false }),
           ]);
           if (compRes.data) {
-            const compMap: Record<string, any> = {};
-            compRes.data.forEach(c => { if (!compMap[c.booking_id]) compMap[c.booking_id] = c; });
+            const compMap: Record<string, POECompliance> = {};
+            compRes.data.forEach(c => { if (!compMap[c.booking_id]) compMap[c.booking_id] = c as POECompliance; });
             setComplianceByBooking(compMap);
           }
           if (crRes.data) {
@@ -389,8 +388,8 @@ export default function CampaignPlanPage() {
       }
       if (boardsRes.data) {
         const boards = applyVendorPreferences(await attachVisibleRates(boardsRes.data as Board[]), await fetchBoardPreferences());
-        const listingsByBoard = new Map<string, { id: string; sell_price: number; agent_id: string | null; board_authorizations: { owner_verified: boolean } | null }>();
-        (listingsRes.data || []).forEach((l: any) => {
+        const listingsByBoard = new Map<string, ActiveListingRow>();
+        ((listingsRes.data || []) as unknown as ActiveListingRow[]).forEach(l => {
           // multiple listings per board shouldn't normally happen, but if
           // they do, prefer the first — this is a display concern, not a
           // security one (the DB triggers are what actually enforce things)
@@ -756,10 +755,6 @@ export default function CampaignPlanPage() {
     setFinancialsItem(null);
   }
 
-  async function approvePlan() {
-    setApproveConfirm(true);
-  }
-
   async function confirmApprovePlan() {
     setApproveConfirm(false);
     const { error } = await supabase.from('campaigns').update({
@@ -1009,7 +1004,7 @@ export default function CampaignPlanPage() {
             { key: 'attribution', label: 'Attribution', badge: false },
             { key: 'activity', label: 'Activity', badge: false },
           ].map(tab => (
-            <button key={tab.key} onClick={() => { setActiveTab(tab.key as any); if (tab.key === 'attribution') loadTracking(); }} style={{
+            <button key={tab.key} onClick={() => { setActiveTab(tab.key as typeof activeTab); if (tab.key === 'attribution') loadTracking(); }} style={{
               padding: '6px 16px', borderRadius: 7, border: 'none',
               background: activeTab === tab.key ? '#fff' : 'transparent',
               color: activeTab === tab.key ? '#0F172A' : '#64748B',
@@ -1019,7 +1014,7 @@ export default function CampaignPlanPage() {
               display: 'flex', alignItems: 'center', gap: 5,
             }}>
               {tab.label}
-              {(tab as any).badge && (
+              {'badge' in tab && tab.badge && (
                 <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#F59E0B', flexShrink: 0 }} />
               )}
             </button>
@@ -1481,7 +1476,7 @@ export default function CampaignPlanPage() {
             onUpdate={(bookingId, patch) => {
               setComplianceByBooking(prev => ({
                 ...prev,
-                [bookingId]: { ...prev[bookingId], ...patch } as any,
+                [bookingId]: { ...prev[bookingId], ...patch } as POECompliance,
               }));
             }}
           />
@@ -1773,7 +1768,7 @@ export default function CampaignPlanPage() {
                         ) : (
                           <div>
                             <p style={{ fontSize: '0.8125rem', fontWeight: 600, color: '#0F172A', margin: '0 0 4px' }}>Set up tracking for this board</p>
-                            <p style={{ fontSize: '0.75rem', color: '#94A3B8', margin: '0 0 12px' }}>Enter the brand's destination URL — every QR code scan will be logged and attributed to this board.</p>
+                            <p style={{ fontSize: '0.75rem', color: '#94A3B8', margin: '0 0 12px' }}>Enter the brand&apos;s destination URL — every QR code scan will be logged and attributed to this board.</p>
                             <div style={{ display: 'flex', gap: 8 }}>
                               <input
                                 value={targetUrlInput[item.id] || ''}

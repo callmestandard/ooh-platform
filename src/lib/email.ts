@@ -313,7 +313,6 @@ export async function emailBookingDeclined(params: {
   boardName: string;
   bookingId: string;
 }) {
-  const link = `${APP_URL}/dashboard/agency/negotiations/${params.bookingId}`;
 
   const html = emailWrap(
     `Your booking request for ${params.boardName} was declined`,

@@ -94,15 +94,6 @@ export default function BookingRequestPanel({ board, onClose, onSuccess }: Props
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    fetchCampaigns();
-    const start = new Date();
-    start.setDate(start.getDate() + 7);
-    const end = new Date();
-    end.setDate(end.getDate() + 37);
-    setStartDate(start.toISOString().split('T')[0]);
-    setEndDate(end.toISOString().split('T')[0]);
-  }, []);
 
   async function fetchCampaigns() {
     const { data } = await supabase
@@ -114,6 +105,15 @@ export default function BookingRequestPanel({ board, onClose, onSuccess }: Props
     if (data) setCampaigns(data as Campaign[]);
     if (data && data.length > 0) setSelectedCampaign(data[0].id);
   }
+  useEffect(() => {
+    fetchCampaigns();
+    const start = new Date();
+    start.setDate(start.getDate() + 7);
+    const end = new Date();
+    end.setDate(end.getDate() + 37);
+    setStartDate(start.toISOString().split('T')[0]);
+    setEndDate(end.toISOString().split('T')[0]);
+  }, []);
 
   async function handleSubmit() {
     setError('');

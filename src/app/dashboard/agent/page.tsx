@@ -248,7 +248,7 @@ function AgentDashboardContent() {
       {tab === 'claims' && (
         authorizations.length === 0 ? (
           <div style={{ background: '#fff', border: '1px solid #E8EDF2', borderRadius: 12, padding: '3rem', textAlign: 'center' }}>
-            <p style={{ fontSize: '0.875rem', color: '#94A3B8', margin: '0 0 12px' }}>You haven't claimed any boards yet.</p>
+            <p style={{ fontSize: '0.875rem', color: '#94A3B8', margin: '0 0 12px' }}>You haven&apos;t claimed any boards yet.</p>
             <button onClick={() => router.push('/dashboard/agent?tab=claim')} style={{ background: '#D97706', color: '#fff', border: 'none', borderRadius: 8, padding: '9px 18px', fontSize: '0.8125rem', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
               Claim your first board
             </button>
@@ -283,7 +283,7 @@ function AgentDashboardContent() {
                   {a.status === 'active' && (
                     <div style={{ marginTop: 10 }}>
                       {listing ? (
-                        <p style={{ fontSize: '0.75rem', color: '#059669', margin: 0, fontWeight: 600 }}>✓ Listed at {formatNaira(listing.sell_price)}/mo — manage under "My Listings"</p>
+                        <p style={{ fontSize: '0.75rem', color: '#059669', margin: 0, fontWeight: 600 }}>✓ Listed at {formatNaira(listing.sell_price)}/mo — manage under &quot;My Listings&quot;</p>
                       ) : (
                         <button onClick={() => router.push('/dashboard/agent?tab=listings')} style={{ background: '#FFFBEB', color: '#92400E', border: '1px solid #FDE68A', borderRadius: 7, padding: '6px 12px', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
                           Not listed yet — create a listing →
@@ -351,7 +351,7 @@ function AgentDashboardContent() {
 
           <div style={{ marginBottom: 18 }}>
             <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, color: '#374151', marginBottom: 8 }}>
-              Floor rate — the minimum you've agreed with the owner *
+              Floor rate — the minimum you&apos;ve agreed with the owner *
             </label>
             <input value={floorRate} onChange={e => setFloorRate(e.target.value.replace(/[^0-9]/g, ''))} placeholder="e.g. 800000" style={miniInput} />
             <p style={{ fontSize: '0.6875rem', color: '#94A3B8', margin: '4px 0 0' }}>You can sell at or above this — the difference is your margin.</p>
@@ -362,7 +362,7 @@ function AgentDashboardContent() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               <label style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '9px 12px', border: `1.5px solid ${ownerMode === 'unverified' ? '#D97706' : '#E2E8F0'}`, borderRadius: 8, cursor: 'pointer' }}>
                 <input type="radio" checked={ownerMode === 'unverified'} onChange={() => setOwnerMode('unverified')} />
-                <span style={{ fontSize: '0.8125rem', color: '#374151' }}>Not yet — I'm representing them off-platform <em style={{ color: '#94A3B8' }}>(lower trust badge)</em></span>
+                <span style={{ fontSize: '0.8125rem', color: '#374151' }}>Not yet — I&apos;m representing them off-platform <em style={{ color: '#94A3B8' }}>(lower trust badge)</em></span>
               </label>
               <label style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '9px 12px', border: `1.5px solid ${ownerMode === 'link' ? '#D97706' : '#E2E8F0'}`, borderRadius: 8, cursor: 'pointer' }}>
                 <input type="radio" checked={ownerMode === 'link'} onChange={() => setOwnerMode('link')} />

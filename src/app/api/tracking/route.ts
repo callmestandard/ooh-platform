@@ -90,7 +90,7 @@ export async function GET(req: NextRequest) {
 
   // Attach computed stats
   const now = Date.now();
-  const enriched = (data || []).map((link: any) => {
+  const enriched = ((data || []) as ({ events?: { scanned_at: string; device_type: string | null }[] } & Record<string, unknown>)[]).map(link => {
     const events: { scanned_at: string; device_type: string | null }[] = link.events || [];
     const total  = events.length;
     const today  = events.filter(e => now - new Date(e.scanned_at).getTime() < 86400000).length;

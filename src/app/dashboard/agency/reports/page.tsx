@@ -298,7 +298,7 @@ export default function ReportsPage() {
           { key: 'revenue', label: 'Revenue & spend' },
           { key: 'boards', label: 'Board utilisation' },
         ].map(tab => (
-          <button key={tab.key} className="tab-btn" onClick={() => setActiveTab(tab.key as any)}
+          <button key={tab.key} className="tab-btn" onClick={() => setActiveTab(tab.key as typeof activeTab)}
             style={{
               padding: '7px 16px', borderRadius: '8px', fontSize: '0.8125rem', fontWeight: 500,
               background: activeTab === tab.key ? '#fff' : 'transparent',

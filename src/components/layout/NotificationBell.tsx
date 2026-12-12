@@ -36,9 +36,6 @@ export default function NotificationBell({ role }: Props) {
   }, []);
 
   // Fetch on mount + when role/userId resolves
-  useEffect(() => {
-    fetchNotifications();
-  }, [role, userId]);
 
   // Real-time: two channels — user-specific + role-broadcast
   useEffect(() => {
@@ -114,6 +111,9 @@ export default function NotificationBell({ role }: Props) {
     const { data } = await q;
     if (data) setNotifications(data as Notification[]);
   }
+  useEffect(() => {
+    fetchNotifications();
+  }, [role, userId]);
 
   async function handleNotifClick(notif: Notification) {
     if (!notif.read) {

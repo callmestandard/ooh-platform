@@ -253,7 +253,7 @@ export async function POST(req: NextRequest) {
 
     // ── PAGE 3+: Board Inventory ──────────────────────────────────────────────
     const ROWS_PER_PAGE = 20;
-    let pageBoards = [...boards];
+    const pageBoards = [...boards];
     let isFirstBoardPage = true;
 
     while (pageBoards.length > 0) {

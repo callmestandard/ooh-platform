@@ -58,9 +58,6 @@ export default function LocationIntelPanel({ lat, lng, name, nearbyBoards, onClo
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'intel' | 'boards' | 'streetview'>('intel');
 
-  useEffect(() => {
-    fetchIntel();
-  }, [lat, lng]);
 
   async function fetchIntel() {
     setLoading(true);
@@ -74,6 +71,9 @@ export default function LocationIntelPanel({ lat, lng, name, nearbyBoards, onClo
     } catch { /* ignore */ }
     setLoading(false);
   }
+  useEffect(() => {
+    fetchIntel();
+  }, [lat, lng]);
 
   const TABS = [
     { id: 'intel' as const,      label: 'Intelligence', icon: '🧠' },

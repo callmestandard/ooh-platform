@@ -447,7 +447,7 @@ export default function OwnerNegotiationDetailPage() {
             {booking.notes && (
               <div style={{ background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: '10px', padding: '12px 14px' }}>
                 <p style={{ fontSize: '0.625rem', fontWeight: 700, color: '#92400E', margin: '0 0 4px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Agency notes</p>
-                <p style={{ fontSize: '0.8125rem', color: '#92400E', margin: 0, lineHeight: 1.5 }}>"{booking.notes}"</p>
+                <p style={{ fontSize: '0.8125rem', color: '#92400E', margin: 0, lineHeight: 1.5 }}>&quot;{booking.notes}&quot;</p>
               </div>
             )}
 

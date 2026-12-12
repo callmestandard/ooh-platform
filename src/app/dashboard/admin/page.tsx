@@ -8,7 +8,6 @@ import { attachVisibleRates } from '@/lib/board-rates';
 import { formatNaira, formatDate } from '@/lib/utils';
 import type { ActivityEvent } from '@/lib/activity-log';
 import { useToast } from '@/components/ui/Toast';
-import { computeTrustBadge, TrustBadgePill } from '@/lib/agent-listings';
 import { VERIFICATION_META, verificationOf, type VerificationStatus } from '@/lib/board-verification';
 import { MVP_MODE, mvpTabs } from '@/lib/mvp';
 import BoardPhotosEditor from '@/components/admin/BoardPhotosEditor';
@@ -1493,7 +1492,7 @@ function AdminContent() {
             <div className="table-scroll" style={{ background: '#fff', border: '1px solid #E8EDF2', borderRadius: 12, overflow: 'hidden', marginTop: 16 }}>
               <div style={{ padding: '14px 20px', borderBottom: '1px solid #F1F5F9' }}>
                 <h2 style={{ fontSize: '0.9375rem', fontWeight: 600, color: '#0F172A', margin: '0 0 2px' }}>Agent-brokered payout splits</h2>
-                <p style={{ fontSize: '0.75rem', color: '#94A3B8', margin: 0 }}>Owner floor-rate payout, agent margin, and platform fee — shown separately for every booking made against an agent's listing</p>
+                <p style={{ fontSize: '0.75rem', color: '#94A3B8', margin: 0 }}>Owner floor-rate payout, agent margin, and platform fee — shown separately for every booking made against an agent&apos;s listing</p>
               </div>
               <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                 <thead>

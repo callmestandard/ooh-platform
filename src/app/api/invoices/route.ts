@@ -21,7 +21,10 @@ export async function POST(req: NextRequest) {
 
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }); }
-  const { campaign_id, client_name, client_email, due_date, tax_rate = 7.5, notes, client_invoice_number } = body as Record<string, any>;
+  const { campaign_id, client_name, client_email, due_date, tax_rate = 7.5, notes, client_invoice_number } = body as {
+    campaign_id?: string; client_name?: string; client_email?: string; due_date?: string;
+    tax_rate?: number; notes?: string; client_invoice_number?: string;
+  };
 
   if (!client_name) {
     return NextResponse.json({ error: 'client_name is required' }, { status: 400 });

@@ -8,7 +8,6 @@ const DARK  = '#0F172A';
 const SLATE = '#475569';
 const LIGHT = '#F8FAFC';
 const GREEN = '#10B981';
-const RED   = '#DC2626';
 
 function rgb(hex: string): [number, number, number] {
   const c = hex.replace('#', '');

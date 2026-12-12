@@ -356,7 +356,7 @@ function RateCardTab({ boards, formatNaira, onSave }: { boards: Board[]; formatN
             />
           </div>
           <p style={{ fontSize: '0.6875rem', color: '#94A3B8', margin: '6px 0 0' }}>
-            This overrides the board's asking rate for negotiation guidance. It doesn't change what's publicly listed.
+            This overrides the board&apos;s asking rate for negotiation guidance. It doesn&apos;t change what&apos;s publicly listed.
           </p>
         </div>
 
@@ -441,7 +441,7 @@ function RateCardTab({ boards, formatNaira, onSave }: { boards: Board[]; formatN
           <div>
             <p style={{ fontSize: '0.875rem', fontWeight: 700, color: '#F8FAFC', margin: '0 0 3px' }}>Effective rate matrix</p>
             <p style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.4)', margin: 0 }}>
-              Rates after seasonal multiplier + duration discount — what you'd quote in negotiations
+              Rates after seasonal multiplier + duration discount — what you&apos;d quote in negotiations
             </p>
           </div>
           <div style={{ display: 'flex', gap: 6 }}>
@@ -676,7 +676,7 @@ function OwnerContent() {
           ]);
           if (crRes.data) {
             const crMap: Record<string, typeof crRes.data[0]> = {};
-            crRes.data.forEach((c: any) => { if (!crMap[c.booking_id]) crMap[c.booking_id] = c; });
+            crRes.data.forEach(c => { if (!crMap[c.booking_id]) crMap[c.booking_id] = c; });
             setCreativesByBooking(crMap);
           }
           if (msgRes.data) setMessages(msgRes.data as unknown as Message[]);
@@ -1849,7 +1849,7 @@ function OwnerContent() {
 
               {/* Location pin picker */}
               <p style={{ fontSize: '0.6875rem', fontWeight: 700, color: '#94A3B8', textTransform: 'uppercase', letterSpacing: '0.07em', margin: '0 0 8px' }}>
-                Map pin <span style={{ fontWeight: 400, textTransform: 'none', letterSpacing: 0 }}>(tap the map to pin your board's exact location)</span>
+                Map pin <span style={{ fontWeight: 400, textTransform: 'none', letterSpacing: 0 }}>(tap the map to pin your board&apos;s exact location)</span>
               </p>
               <div style={{ marginBottom: 20 }}>
                 <LocationPinPickerLoader

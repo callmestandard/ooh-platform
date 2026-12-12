@@ -13,7 +13,7 @@ import { formatNaira } from '@/lib/utils';
 import { useToast } from '@/components/ui/Toast';
 import type { Board } from '@/app/dashboard/agency/boards-map/page';
 import type { AudienceProfile } from '@/lib/types';
-import { computeTrustBadge, TrustBadgePill } from '@/lib/agent-listings';
+import { computeTrustBadge, TrustBadgePill, type ActiveListingRow } from '@/lib/agent-listings';
 
 type ImportRow = {
   row_index:    number;
@@ -256,8 +256,8 @@ export default function CampaignPlannerPage() {
           console.error('[campaign-planner] boards fetch failed:', error.message);
           setBoardsError('Could not load board inventory — ' + error.message + '. Try refreshing the page.');
         }
-        const listingsByBoard = new Map<string, any>();
-        (listingsRes.data || []).forEach((l: any) => { if (!listingsByBoard.has(l.board_id)) listingsByBoard.set(l.board_id, l); });
+        const listingsByBoard = new Map<string, ActiveListingRow>();
+        ((listingsRes.data || []) as unknown as ActiveListingRow[]).forEach(l => { if (!listingsByBoard.has(l.board_id)) listingsByBoard.set(l.board_id, l); });
         const withBadges = ((data as Board[]) || []).map(b => {
           const l = listingsByBoard.get(b.id);
           if (!l) return b;

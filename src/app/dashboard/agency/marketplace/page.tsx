@@ -347,36 +347,6 @@ function PhotoGallery({ photos, boardName }: { photos: string[]; boardName: stri
 
 // ── Location Map ───────────────────────────────────────────────────────────────
 
-function LocationMap({ lat, lng, label }: { lat: number; lng: number; label: string }) {
-  const bbox = `${lng - 0.008},${lat - 0.005},${lng + 0.008},${lat + 0.005}`;
-  const src = `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${lat},${lng}`;
-  return (
-    <div style={{ border: '1px solid #E2E8F0', borderRadius: 10, overflow: 'hidden', marginBottom: 16 }}>
-      <div style={{ padding: '8px 12px', background: '#F8FAFC', borderBottom: '1px solid #E2E8F0', display: 'flex', alignItems: 'center', gap: 6 }}>
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#7C3AED" strokeWidth="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
-        <span style={{ fontSize: '0.6875rem', fontWeight: 700, color: '#374151' }}>Exact location</span>
-        <span style={{ fontSize: '0.625rem', color: '#94A3B8', marginLeft: 'auto' }}>{lat.toFixed(4)}, {lng.toFixed(4)}</span>
-      </div>
-      <iframe
-        src={src}
-        title={`Map: ${label}`}
-        width="100%"
-        height="180"
-        style={{ display: 'block', border: 'none' }}
-        loading="lazy"
-      />
-      <a
-        href={`https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}&zoom=16`}
-        target="_blank"
-        rel="noopener noreferrer"
-        style={{ display: 'block', textAlign: 'center', padding: '6px', background: '#F8FAFC', fontSize: '0.6875rem', color: '#1B4F8A', fontWeight: 600, textDecoration: 'none', borderTop: '1px solid #E2E8F0' }}
-      >
-        Open in Google Maps / OpenStreetMap ↗
-      </a>
-    </div>
-  );
-}
-
 // ── Main page component ────────────────────────────────────────────────────────
 
 export default function MarketplacePage() {
@@ -818,7 +788,7 @@ if (search) {
                     <div style={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 16 }}>
                       <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" strokeWidth="1.5"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
                       <p style={{ fontSize: '0.6875rem', color: '#94A3B8', margin: 0, textAlign: 'center' }}>
-                        No GPS coordinates<br />Owner hasn't pinned this board yet
+                        No GPS coordinates<br />Owner hasn&apos;t pinned this board yet
                       </p>
                       <p style={{ fontSize: '0.625rem', color: '#CBD5E1', margin: 0, textAlign: 'center' }}>{detail.address}, {detail.city}</p>
                     </div>

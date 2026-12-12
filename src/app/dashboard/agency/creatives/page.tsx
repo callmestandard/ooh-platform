@@ -329,7 +329,6 @@ export default function CreativesPage() {
   const [lightbox, setLightbox] = useState<string | null>(null);
   const [previewBooking, setPreviewBooking] = useState<Booking | null>(null);
 
-  useEffect(() => { fetchData(); }, []);
 
   async function fetchData() {
     const [campRes, bookRes] = await Promise.all([
@@ -364,6 +363,7 @@ export default function CreativesPage() {
 
     setLoading(false);
   }
+  useEffect(() => { fetchData(); }, []);
 
   function handleUploaded(upload: CreativeUpload) {
     setBookings(prev => prev.map(b => b.id === upload.booking_id ? { ...b, creative: upload } : b));
@@ -652,7 +652,7 @@ export default function CreativesPage() {
               </tr>
             </thead>
             <tbody>
-              {filtered.map((booking, i) => (
+              {filtered.map(booking => (
                 <CreativeRow key={booking.id} booking={booking} onUpload={setUploadTarget} onPreview={setLightbox} />
               ))}
             </tbody>

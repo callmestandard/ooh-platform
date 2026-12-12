@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { useDashboardRole } from '@/components/layout/DashboardLayout';
-import { ROLE_STORAGE_KEY, type DemoRole } from '@/lib/constants';
+import { type DemoRole } from '@/lib/constants';
 import type { NotificationType } from '@/lib/notifications';
 import { supabase } from '@/lib/supabase';
 import { useToast } from '@/components/ui/Toast';

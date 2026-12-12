@@ -8,7 +8,7 @@ import { attachGuidePrices, guideText, compactNaira, GUIDE_NOTE, type GuidePrice
 import RequirePlatformAuth from '@/components/layout/RequirePlatformAuth';
 import Link from 'next/link';
 import SiteHeader from '@/components/public/SiteHeader';
-import { computeTrustBadge, TrustBadgePill, type TrustBadge } from '@/lib/agent-listings';
+import { computeTrustBadge, TrustBadgePill, type TrustBadge, type ActiveListingRow } from '@/lib/agent-listings';
 import { VerificationBadge, dimensionsText, illuminationText, locationText, verificationOf, UNKNOWN } from '@/lib/board-verification';
 import { FORMAT_GROUPS, formatGroup } from '@/lib/board-formats';
 import { MVP_MODE, SHOW_AVAILABILITY, SHOW_PRICES } from '@/lib/mvp';
@@ -448,8 +448,8 @@ function MarketplaceContent() {
         supabase.from('listings').select('id, board_id, sell_price, agent_id, board_authorizations(owner_verified)').eq('status', 'active'),
       ]);
 
-      const listingsByBoard = new Map<string, any>();
-      (listingsData || []).forEach((l: any) => { if (!listingsByBoard.has(l.board_id)) listingsByBoard.set(l.board_id, l); });
+      const listingsByBoard = new Map<string, ActiveListingRow>();
+      ((listingsData || []) as unknown as ActiveListingRow[]).forEach(l => { if (!listingsByBoard.has(l.board_id)) listingsByBoard.set(l.board_id, l); });
 
       const withBadges = ((data as Board[]) || []).map(b => {
         const l = listingsByBoard.get(b.id);
@@ -851,7 +851,7 @@ function MarketplaceContent() {
               <>
                 <p style={{ fontSize: '1rem', fontWeight: 600, color: '#0F172A', margin: '0 0 6px' }}>No boards listed yet</p>
                 <p style={{ fontSize: '0.875rem', color: '#64748B', margin: '0 0 24px', maxWidth: 360, marginLeft: 'auto', marginRight: 'auto', lineHeight: 1.6 }}>
-                  OOH Platform is Nigeria's billboard marketplace. Media owners list their locations here; buyers request them and get a quote.
+                  OOH Platform is Nigeria&apos;s billboard marketplace. Media owners list their locations here; buyers request them and get a quote.
                 </p>
                 <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
                   <a href="/signup?role=agency" style={{ padding: '10px 22px', background: '#1B4F8A', color: '#fff', border: 'none', borderRadius: 8, fontSize: '0.875rem', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', textDecoration: 'none' }}>

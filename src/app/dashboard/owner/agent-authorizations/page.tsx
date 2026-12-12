@@ -34,11 +34,6 @@ function AgentAuthorizationsContent() {
   const [loading, setLoading] = useState(true);
   const [resolving, setResolving] = useState<string | null>(null);
 
-  useEffect(() => {
-    supabase.auth.getUser().then(({ data: { user } }) => {
-      if (user) { setUserId(user.id); load(user.id); }
-    });
-  }, []);
 
   async function load(uid: string) {
     setLoading(true);
@@ -52,6 +47,11 @@ function AgentAuthorizationsContent() {
     setClaims((data as unknown as Claim[]) || []);
     setLoading(false);
   }
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data: { user } }) => {
+      if (user) { setUserId(user.id); load(user.id); }
+    });
+  }, []);
 
   async function respond(claim: Claim, approve: boolean) {
     if (!userId) return;
@@ -95,7 +95,7 @@ function AgentAuthorizationsContent() {
       <div style={{ marginBottom: 20 }}>
         <h1 style={{ fontSize: '1.375rem', fontWeight: 700, color: '#0F172A', margin: '0 0 4px' }}>Agent authorization requests</h1>
         <p style={{ fontSize: '0.875rem', color: '#64748B', margin: 0 }}>
-          Someone claiming to be an agent linked your account to one of your boards. Confirm only if you actually authorized them to sell it — this is what upgrades their listing from "Owner Unverified" to "Owner Verified."
+          Someone claiming to be an agent linked your account to one of your boards. Confirm only if you actually authorized them to sell it — this is what upgrades their listing from &quot;Owner Unverified&quot; to &quot;Owner Verified.&quot;
         </p>
       </div>
 

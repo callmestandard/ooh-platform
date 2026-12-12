@@ -28,25 +28,6 @@ function StatusPill({ status }: { status: string }) {
   );
 }
 
-function Toast({ message, type, onClose }: { message: string; type: 'success' | 'error'; onClose: () => void }) {
-  useEffect(() => { const t = setTimeout(onClose, 3000); return () => clearTimeout(t); }, [onClose]);
-  return (
-    <div style={{
-      position: 'fixed', bottom: 24, right: 24, zIndex: 9999,
-      display: 'flex', alignItems: 'center', gap: 10,
-      padding: '12px 18px', borderRadius: '10px',
-      background: type === 'success' ? '#0F172A' : '#7F1D1D',
-      color: '#F8FAFC', fontSize: '0.8125rem', fontWeight: 500,
-      boxShadow: '0 8px 24px rgba(0,0,0,0.15)',
-      animation: 'fadeUp 0.25s ease',
-      fontFamily: 'inherit',
-    }}>
-      <span>{type === 'success' ? '✓' : '✕'}</span>
-      <span>{message}</span>
-    </div>
-  );
-}
-
 function NewCampaignModal({ onSuccess, onCancel }: { onSuccess: (c: Campaign) => void; onCancel: () => void }) {
   const [form, setForm] = useState({ name: '', client_name: '', start_date: '', end_date: '', total_budget: '', status: 'draft' as 'draft' | 'active' });
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -90,7 +71,7 @@ function NewCampaignModal({ onSuccess, onCancel }: { onSuccess: (c: Campaign) =>
               <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 500, color: '#374151', marginBottom: '5px' }}>{label}</label>
               <input
                 placeholder={placeholder}
-                value={(form as any)[key]}
+                value={form[key as keyof typeof form]}
                 onChange={e => { setForm(f => ({ ...f, [key]: e.target.value })); setErrors(er => ({ ...er, [key]: '' })); }}
                 style={{ width: '100%', padding: '9px 12px', border: `1px solid ${errors[key] ? '#EF4444' : '#E2E8F0'}`, borderRadius: '8px', fontSize: '0.875rem', outline: 'none', fontFamily: 'inherit', boxSizing: 'border-box' }}
               />
@@ -103,7 +84,7 @@ function NewCampaignModal({ onSuccess, onCancel }: { onSuccess: (c: Campaign) =>
                 <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 500, color: '#374151', marginBottom: '5px' }}>{label}</label>
                 <input
                   type="date"
-                  value={(form as any)[key]}
+                  value={form[key as keyof typeof form]}
                   onChange={e => { setForm(f => ({ ...f, [key]: e.target.value })); setErrors(er => ({ ...er, [key]: '' })); }}
                   style={{ width: '100%', padding: '9px 12px', border: `1px solid ${errors[key] ? '#EF4444' : '#E2E8F0'}`, borderRadius: '8px', fontSize: '0.875rem', outline: 'none', fontFamily: 'inherit', boxSizing: 'border-box' }}
                 />
@@ -272,7 +253,6 @@ export default function CampaignsPage() {
   const { success: toastSuccess, error: toastError } = useToast();
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
 
-  useEffect(() => { loadCampaigns(); }, []);
 
   async function loadCampaigns() {
     setLoading(true);
@@ -280,6 +260,7 @@ export default function CampaignsPage() {
     setCampaigns(data);
     setLoading(false);
   }
+  useEffect(() => { loadCampaigns(); }, []);
 
   async function handleStatusChange(id: string, status: Campaign['status']) {
     const ok = await updateCampaignStatus(id, status);

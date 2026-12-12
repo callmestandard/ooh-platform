@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
@@ -89,12 +90,6 @@ function budgetLabel(n: number) {
 
 function autoName() {
   return 'Campaign ' + Date.now().toString(36).toUpperCase().slice(-5);
-}
-
-function parseBudgetInput(raw: string): number {
-  const stripped = raw.replace(/[₦,\s]/g, '');
-  const parsed   = parseInt(stripped, 10);
-  return isNaN(parsed) ? 0 : parsed;
 }
 
 // ── Stepper ───────────────────────────────────────────────────────────────────
@@ -325,7 +320,7 @@ function CampaignBuilderContent() {
         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
         position: 'sticky', top: 0, zIndex: 50,
       }}>
-        <a href="/" style={{ display: 'flex', alignItems: 'center', gap: 8, textDecoration: 'none' }}>
+        <Link href="/" style={{ display: 'flex', alignItems: 'center', gap: 8, textDecoration: 'none' }}>
           <div style={{
             width: 30, height: 30, background: '#0F172A', borderRadius: 8,
             display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -333,7 +328,7 @@ function CampaignBuilderContent() {
             <span style={{ color: '#F59E0B', fontWeight: 800, fontSize: '0.875rem', fontFamily: 'monospace' }}>O</span>
           </div>
           <span style={{ fontSize: '0.9375rem', fontWeight: 700, color: '#0F172A', letterSpacing: '-0.02em' }}>OOH Platform</span>
-        </a>
+        </Link>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           {step < 4 && (
             <span style={{ fontSize: '0.8125rem', color: '#94A3B8' }}>

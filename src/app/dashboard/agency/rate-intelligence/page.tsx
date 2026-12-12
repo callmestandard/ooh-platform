@@ -110,9 +110,6 @@ export default function RateIntelligencePage() {
     else { setSortCol(col); setSortAsc(false); }
   }
 
-  const totalDeals = rows.reduce((s, r) => s + r.count, 0);
-  const uniqueFormats = new Set(rows.map(r => r.format)).size;
-  const uniqueCities = new Set(rows.map(r => r.city)).size;
 
   const SortArrow = ({ col }: { col: keyof MarketRow }) => (
     <span style={{ marginLeft: 3, opacity: sortCol === col ? 1 : 0.3, fontSize: '0.5625rem' }}>

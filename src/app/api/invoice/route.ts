@@ -35,7 +35,7 @@ function formatNaira(n: number) {
   return '₦' + n.toLocaleString('en-NG', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
 }
 
-function formatDate(d: string) {
+function formatDate(d: string | null | undefined) {
   if (!d) return '—';
   return new Date(d).toLocaleDateString('en-NG', { day: 'numeric', month: 'long', year: 'numeric' });
 }
@@ -121,15 +121,22 @@ export async function GET(req: NextRequest) {
         'Cache-Control': 'no-store',
       },
     });
-  } catch (err: any) {
+  } catch (err) {
     console.error('Invoice error:', err);
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    return NextResponse.json({ error: err instanceof Error ? err.message : 'Could not create the invoice' }, { status: 500 });
   }
 }
 
 // ── PDF Generation ───────────────────────────────────────────────────────────
 
-async function generateInvoicePDF(booking: any, type: 'agency' | 'owner', amounts: Amounts): Promise<Buffer> {
+// The booking row as the route reads it (with its campaign and board).
+type InvoiceBooking = {
+  id: string; status: string; created_at: string; start_date: string | null; end_date: string | null;
+  campaigns: { name: string | null; client_name: string | null; start_date: string; end_date: string } | null;
+  boards: { name: string | null; address: string | null; city: string | null; state: string | null; format: string | null; width: number | null; height: number | null } | null;
+};
+
+async function generateInvoicePDF(booking: InvoiceBooking, type: 'agency' | 'owner', amounts: Amounts): Promise<Buffer> {
   const PDFDocument = (await import('pdfkit')).default;
   const chunks: Buffer[] = [];
 
@@ -143,8 +150,8 @@ async function generateInvoicePDF(booking: any, type: 'agency' | 'owner', amount
     // const H = 841.89;
     const M = 48; // margin
 
-    const campaign = booking.campaigns || {};
-    const board    = booking.boards    || {};
+    const campaign: Partial<NonNullable<InvoiceBooking['campaigns']>> = booking.campaigns || {};
+    const board: Partial<NonNullable<InvoiceBooking['boards']>> = booking.boards || {};
 
     const { rate, months, subtotal: mediaSubtotal, quotationRef } = amounts;
     const ownerPayout   = mediaSubtotal; // owners are never charged — their full price
@@ -341,7 +348,6 @@ Ref: ${invNo}`)
     const dColW = (W - M * 2) / 2;
     details.forEach(([label, val], i) => {
       const col = i % 2;
-      const row = Math.floor(i / 2);
       if (col === 0 && i > 0) y += 18;
       else if (col === 0) {}
       doc.fontSize(7).font('Helvetica-Bold').fillColor(SLATE)

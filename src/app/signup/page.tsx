@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
@@ -155,7 +156,7 @@ export default function SignupPage() {
       <div className="auth-split-left" style={{ width: '42%', background: '#0F172A', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: '48px', position: 'relative', overflow: 'hidden' }}>
         <div style={{ position: 'absolute', inset: 0, opacity: 0.03, backgroundImage: 'linear-gradient(rgba(255,255,255,0.8) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.8) 1px, transparent 1px)', backgroundSize: '40px 40px' }} />
         <div style={{ position: 'relative' }}>
-          <a href="/" style={{ textDecoration: 'none' }}><OOHLogo onDark /></a>
+          <Link href="/" style={{ textDecoration: 'none' }}><OOHLogo onDark /></Link>
         </div>
         <div style={{ position: 'relative' }}>
           <h1 style={{ fontSize: '2rem', fontWeight: 800, color: '#F8FAFC', letterSpacing: '-0.04em', lineHeight: 1.15, margin: '0 0 16px' }}>

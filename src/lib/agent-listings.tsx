@@ -9,6 +9,15 @@ export type AuthorizationLike = {
   status?: string;
 };
 
+/** An active listing as the marketplace and campaign planner read it. */
+export type ActiveListingRow = {
+  id: string;
+  board_id: string;
+  sell_price: number;
+  agent_id: string | null;
+  board_authorizations: AuthorizationLike | null;
+};
+
 /**
  * The trust badge is never optional or hideable by the agent — it's
  * derived purely from board_authorizations.owner_verified (which only the

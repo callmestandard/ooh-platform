@@ -9,8 +9,19 @@ const supabase = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY!
 );
 
+// The rows this deck reads. Only the fields the deck actually uses are listed.
+type DeckCampaign = { name: string; client_name: string | null; start_date: string | null; end_date: string | null };
+type DeckBoard = { name: string | null; address: string | null; city: string | null; format: string | null };
+type DeckBooking = { id: string; boards: DeckBoard | null };
+type DeckCheck = {
+  booking_id: string; photo_url: string | null; status: string | null; notes: string | null;
+  submitted_at: string | null; submitted_by: string | null; submitted_name: string | null;
+  latitude: number | null; longitude: number | null;
+};
+type Brand = { primary: string; secondary: string; accent: string; logo_text: string };
+
 // Client brand colors map
-const CLIENT_BRANDS: Record<string, { primary: string; secondary: string; accent: string; logo_text: string }> = {
+const CLIENT_BRANDS: Record<string, Brand> = {
   'MTN Nigeria': { primary: '#FFC614', secondary: '#000000', accent: '#FFC614', logo_text: 'MTN' },
   'MTN':         { primary: '#FFC614', secondary: '#000000', accent: '#FFC614', logo_text: 'MTN' },
   'Airtel':      { primary: '#FF0000', secondary: '#FFFFFF', accent: '#FF0000', logo_text: 'Airtel' },
@@ -27,14 +38,8 @@ function getBrand(clientName: string) {
   return CLIENT_BRANDS.default;
 }
 
-function hexToRgb(hex: string) {
-  const r = parseInt(hex.slice(1, 3), 16);
-  const g = parseInt(hex.slice(3, 5), 16);
-  const b = parseInt(hex.slice(5, 7), 16);
-  return { r, g, b };
-}
-
-function formatDate(d: string) {
+function formatDate(d: string | null) {
+  if (!d) return '—';
   return new Date(d).toLocaleDateString('en-NG', { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
@@ -90,11 +95,11 @@ export async function POST(req: NextRequest) {
     const { data: compliance } = await supabase
       .from('compliance_checks')
       .select('*')
-      .in('booking_id', (bookings || []).map((b: any) => b.id));
+      .in('booking_id', ((bookings || []) as DeckBooking[]).map(b => b.id));
 
     // Map compliance by booking_id
-    const compByBooking: Record<string, any> = {};
-    (compliance || []).forEach((c: any) => {
+    const compByBooking: Record<string, DeckCheck> = {};
+    ((compliance || []) as DeckCheck[]).forEach(c => {
       if (!compByBooking[c.booking_id]) compByBooking[c.booking_id] = c;
     });
 
@@ -102,7 +107,7 @@ export async function POST(req: NextRequest) {
     const generatedAt = new Date().toLocaleDateString('en-NG', { day: 'numeric', month: 'long', year: 'numeric' });
 
     if (format === 'pdf') {
-      const pdfBuffer = await generatePDF(campaign, bookings || [], compByBooking, brand, generatedAt);
+      const pdfBuffer = await generatePDF(campaign as DeckCampaign, (bookings || []) as DeckBooking[], compByBooking, brand, generatedAt);
       return new NextResponse(pdfBuffer as unknown as BodyInit, {
         headers: {
           'Content-Type': 'application/pdf',
@@ -112,7 +117,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (format === 'pptx') {
-      const pptxBuffer = await generatePPTX(campaign, bookings || [], compByBooking, brand, generatedAt);
+      const pptxBuffer = await generatePPTX(campaign as DeckCampaign, (bookings || []) as DeckBooking[], compByBooking, brand, generatedAt);
       return new NextResponse(pptxBuffer as unknown as BodyInit, {
         headers: {
           'Content-Type': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
@@ -123,14 +128,14 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ error: 'Invalid format. Use pdf or pptx.' }, { status: 400 });
 
-  } catch (err: any) {
+  } catch (err) {
     console.error('POE deck error:', err);
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    return NextResponse.json({ error: err instanceof Error ? err.message : 'Could not build the deck' }, { status: 500 });
   }
 }
 
 // ── PDF Generation ──────────────────────────────────────────────────────────
-async function generatePDF(campaign: any, bookings: any[], compByBooking: Record<string, any>, brand: any, generatedAt: string): Promise<Buffer> {
+async function generatePDF(campaign: DeckCampaign, bookings: DeckBooking[], compByBooking: Record<string, DeckCheck>, brand: Brand, generatedAt: string): Promise<Buffer> {
   // Pre-fetch all photos before the stream starts — PDFKit image() is synchronous
   const photoBuffers: Record<string, Buffer | null> = {};
   await Promise.all(
@@ -309,7 +314,7 @@ async function generatePDF(campaign: any, bookings: any[], compByBooking: Record
 }
 
 // ── PPTX Generation ─────────────────────────────────────────────────────────
-async function generatePPTX(campaign: any, bookings: any[], compByBooking: Record<string, any>, brand: any, generatedAt: string): Promise<Buffer> {
+async function generatePPTX(campaign: DeckCampaign, bookings: DeckBooking[], compByBooking: Record<string, DeckCheck>, brand: Brand, generatedAt: string): Promise<Buffer> {
   const PptxGenJS = (await import('pptxgenjs')).default;
   const pptx = new PptxGenJS();
 
