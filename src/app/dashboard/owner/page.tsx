@@ -1,5 +1,12 @@
 'use client';
 
+/**
+ * The media owner's main dashboard. Tabs: Boards (their inventory), Bookings,
+ * Messages, Earnings, Calendar, Analytics, Rate card and Invoices.
+ * In launch mode only the Boards tab shows (mvpTabs in src/lib/mvp.ts); an
+ * owner's home page is their requests list instead.
+ */
+
 import OwnerApprovalNotice from '@/components/owner/OwnerApprovalNotice';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';

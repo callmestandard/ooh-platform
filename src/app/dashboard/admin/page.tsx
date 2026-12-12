@@ -1,5 +1,14 @@
 'use client';
 
+/**
+ * Admin control room for our team. Tabs: Overview (key numbers and activity),
+ * Inventory (every board, see components/admin/InventoryDatabase.tsx), Users,
+ * Bookings, Compliance, Analytics, Revenue (what buyers pay, what owners get,
+ * our margin), Agent conflicts and Settings. In launch mode only Overview, Inventory and Users
+ * show (mvpTabs in src/lib/mvp.ts); the day-to-day work is on the Requests
+ * and Quotations pages.
+ */
+
 import { useEffect, useState, useCallback } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { RoleGuard } from '@/components/layout/RoleGuard';

@@ -1,5 +1,13 @@
 'use client';
 
+/**
+ * Bulk import of boards from a spreadsheet or an owner's PDF/PowerPoint deck.
+ * Steps: upload, match the file's columns to our fields, review each row
+ * (photos, duplicates), then save. Owners import their own boards; admins can
+ * import on an owner's behalf. Each import is recorded and can be undone
+ * within 7 days (migrations 068 and 070).
+ */
+
 import OwnerApprovalNotice from '@/components/owner/OwnerApprovalNotice';
 import { Fragment, useState, useRef, useCallback, useEffect } from 'react';
 import { useRouter } from 'next/navigation';

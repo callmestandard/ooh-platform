@@ -1,5 +1,11 @@
 'use client';
 
+/**
+ * The brand's dashboard (role "client"): campaigns their agency runs for them,
+ * live boards, photo evidence per board, estimated impressions, invoices, and
+ * approving a media plan the agency sends. Not offered at launch.
+ */
+
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';

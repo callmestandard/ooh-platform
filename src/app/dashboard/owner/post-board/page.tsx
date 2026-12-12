@@ -1,5 +1,11 @@
 'use client';
 
+/**
+ * Add one board, step by step: where it is (map pin), what it is (format,
+ * size, photos) and the asking price. Used by owners, and by admins adding a
+ * board for an owner.
+ */
+
 import OwnerApprovalNotice from '@/components/owner/OwnerApprovalNotice';
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { useRouter } from 'next/navigation';

@@ -1,5 +1,11 @@
 'use client';
 
+/**
+ * Self-serve campaign builder: a buyer picks boards and dates and submits a
+ * campaign without our team. Built but kept back until there is enough
+ * inventory and owner trust (see the business plan); not linked at launch.
+ */
+
 import Link from 'next/link';
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useRouter } from 'next/navigation';

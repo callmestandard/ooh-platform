@@ -1,5 +1,11 @@
 'use client';
 
+/**
+ * Map-based campaign planner for buyers: pick boards on a map, filter by
+ * format, area and audience, and build a plan with a budget.
+ * Hidden in launch mode (src/lib/mvp.ts).
+ */
+
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';

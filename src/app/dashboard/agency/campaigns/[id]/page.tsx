@@ -1,5 +1,13 @@
 'use client';
 
+/**
+ * One campaign, for the buyer (agency). Tabs: Plan (the boards booked and
+ * their status), POE (photo evidence that each board went up), Timeline,
+ * Plan summary, ARCON (advertising regulator approval), Attribution (QR /
+ * link scans) and Activity. Also where the plan is sent to the client.
+ * Hidden in launch mode (src/lib/mvp.ts): buyers use My requests instead.
+ */
+
 import SharePOELink from '@/components/poe/SharePOELink';
 import POETracker, { type POECompliance } from '@/components/poe/POETracker';
 import { createNotification } from '@/lib/notifications';

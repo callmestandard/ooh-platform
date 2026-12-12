@@ -1,5 +1,10 @@
 'use client';
 
+/**
+ * The public home page: what the platform is, a sample of real boards (grid
+ * or map), who it is for (agencies, owners, brands), pricing and FAQs.
+ */
+
 import { useState, useEffect, useRef, useCallback, MouseEvent as RMouseEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';

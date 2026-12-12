@@ -1,5 +1,11 @@
 'use client';
 
+/**
+ * The public marketplace: every board (except archived ones) as a grid or on
+ * a map, with search and filters. Buyers open a board and send a request.
+ * Prices show as "Price on request" while SHOW_PRICES is off (src/lib/mvp.ts).
+ */
+
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';

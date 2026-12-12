@@ -1,5 +1,10 @@
 'use client';
 
+/**
+ * Account settings, shared by every role. Tabs: Profile, Notifications,
+ * Payout (owners' bank details), Team, Branding and Security (password).
+ */
+
 import { useState, useEffect, useRef } from 'react';
 import { useDashboardRole } from '@/components/layout/DashboardLayout';
 import { type DemoRole } from '@/lib/constants';

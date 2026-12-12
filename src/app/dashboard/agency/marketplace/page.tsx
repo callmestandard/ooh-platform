@@ -1,5 +1,11 @@
 'use client';
 
+/**
+ * The older in-dashboard marketplace for buyers, which let them make offers
+ * directly. In launch mode buyers are sent to the public /marketplace instead
+ * (mvpRedirect in src/lib/mvp.ts).
+ */
+
 import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';

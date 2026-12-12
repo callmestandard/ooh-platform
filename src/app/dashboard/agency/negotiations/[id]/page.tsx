@@ -1,5 +1,11 @@
 'use client';
 
+/**
+ * One deal (booking) from the buyer's side: the message thread with our team
+ * or the owner, offers and counter-offers, and the deal's status.
+ * Calls can be logged here outside launch mode.
+ */
+
 import { useState, useEffect, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';

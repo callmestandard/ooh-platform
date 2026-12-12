@@ -1,5 +1,11 @@
 'use client';
 
+/**
+ * Invoices for a buyer: invoices received from media owners and invoices
+ * the agency sends its own clients. Hidden in launch mode (src/lib/mvp.ts):
+ * at launch our team bills buyers through quotations.
+ */
+
 import { useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
