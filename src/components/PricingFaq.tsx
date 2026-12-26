@@ -52,7 +52,11 @@ export default function PricingFaqList({ faqs, ink = '#0F172A', muted = '#475569
         .pfaq-item summary::-webkit-details-marker { display: none; }
         .pfaq-item[open] summary { color: ${accent}; }
         .pfaq-item[open] .pfaq-plus { transform: rotate(45deg); }
-        .pfaq-plus { transition: transform .15s; }
+        .pfaq-plus { transition: transform .25s cubic-bezier(.23,1,.32,1); }
+        /* Answers slide open where the browser supports it, and just appear elsewhere. */
+        .pfaq-item { interpolate-size: allow-keywords; }
+        .pfaq-item::details-content { height: 0; overflow: hidden; opacity: 0; transition: height .32s cubic-bezier(.23,1,.32,1), opacity .25s ease, content-visibility .32s allow-discrete; }
+        .pfaq-item[open]::details-content { height: auto; opacity: 1; }
       `}</style>
       {faqs.map((f, i) => (
         <details key={f.q} className="pfaq-item" open={i === 0} style={{ borderTop: `1px solid ${line}` }}>
