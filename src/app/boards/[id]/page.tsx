@@ -14,6 +14,8 @@ import { boardIdFromParam, boardPath, citySlug } from '@/lib/public-links';
 import { displayName } from '@/lib/display-name';
 import { facingText } from '@/lib/likely-location';
 import SiteHeader from '@/components/public/SiteHeader';
+import BoardPhoto from '@/components/ui/BoardPhoto';
+import { carriedBoard } from '@/lib/board-carry';
 import WhatsAppButton from '@/components/WhatsAppButton';
 import SaveButton from '@/components/shortlist/SaveButton';
 import { track } from '@/lib/track';
@@ -138,10 +140,7 @@ export default function PublicBoardPage() {
 
   if (loading && id) {
     return (
-      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#F8FAFC' }}>
-        <div style={{ width: 32, height: 32, border: '2.5px solid #E2E8F0', borderTopColor: '#1B4F8A', borderRadius: '50%', animation: 'spin 0.7s linear infinite' }} />
-        <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
-      </div>
+      <BoardLoading id={id} />
     );
   }
 
@@ -222,7 +221,9 @@ export default function PublicBoardPage() {
         .bp-primary:hover { background: #163F6F; }
         .bp-ghost { display: inline-flex; align-items: center; gap: 7px; background: #fff; color: #1B4F8A; border: 1px solid #CBD5E1; border-radius: 10px; padding: 9px 13px; font-size: 0.8125rem; font-weight: 600; cursor: pointer; font-family: inherit; text-decoration: none; }
         .bp-ghost:hover { border-color: #1B4F8A; }
-        .bp-thumb { flex-shrink: 0; width: 84px; height: 58px; border-radius: 9px; overflow: hidden; padding: 0; cursor: pointer; background: #E2E8F0; }
+        .bp-shot { position: absolute; inset: 0; animation: bpShot .35s ease both; }
+        @keyframes bpShot { from { opacity: 0; } }
+        .bp-thumb { position: relative; flex-shrink: 0; width: 84px; height: 58px; border-radius: 9px; overflow: hidden; padding: 0; cursor: pointer; background: #E2E8F0; }
         .bp-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
         .bp-fact { background: #F8FAFC; border: 1px solid #EEF2F7; border-radius: 12px; padding: 11px 13px; }
         .bp-mobilebar { display: none; }
@@ -274,8 +275,7 @@ export default function PublicBoardPage() {
               <section className="bp-gallery" aria-label="Photos">
                 <div className="bp-gallery-main" style={{ position: 'relative', background: '#0F172A', borderRadius: 18, overflow: 'hidden', aspectRatio: '16 / 10' }}>
                   {photos.length > 0 ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={photos[photoIdx]} alt={`${name}, photo ${photoIdx + 1}`} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                    <span key={photoIdx} className="bp-shot"><BoardPhoto src={photos[photoIdx]} alt={`${name}, photo ${photoIdx + 1}`} sizes="(max-width: 900px) 100vw, 740px" eager /></span>
                   ) : (
                     <div style={{ width: '100%', height: '100%', display: 'grid', placeItems: 'center', color: 'rgba(255,255,255,.45)', fontSize: '0.875rem' }}>No photos yet</div>
                   )}
@@ -295,8 +295,7 @@ export default function PublicBoardPage() {
                     {photos.map((p, i) => (
                       <button key={p + i} type="button" className="bp-thumb" onClick={() => setPhotoIdx(i)} aria-label={`Photo ${i + 1}`}
                         style={{ border: i === photoIdx ? '2.5px solid #1B4F8A' : '2.5px solid transparent' }}>
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={p} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                        <BoardPhoto src={p} alt="" sizes="84px" />
                       </button>
                     ))}
                   </div>
@@ -411,6 +410,32 @@ export default function PublicBoardPage() {
       <WhatsAppButton bottom={20} mobileBottom={92}
         message={`Hi, I'm interested in this board on OOH Platform: "${name}"${board.city ? ` (${board.city})` : ''}. ${typeof window !== 'undefined' ? window.location.origin + boardPath(board) : ''}`} />
     </>
+  );
+}
+
+/** The page's outline while it loads, starting from the photo the visitor just tapped. */
+function BoardLoading({ id }: { id: string }) {
+  const seen = carriedBoard(id);
+  return (
+    <div role="status" aria-label="Loading board" style={{ minHeight: '100vh', background: '#F8FAFC', fontFamily: "'Inter', sans-serif" }}>
+      <style>{`
+        .bl { max-width: 1180px; margin: 0 auto; padding: 54px 24px; display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(320px, 1fr); gap: 28px; }
+        .bl-photo { position: relative; aspect-ratio: 16 / 10; border-radius: 18px; overflow: hidden; }
+        @media (max-width: 900px) { .bl { grid-template-columns: minmax(0, 1fr); padding: 0; } .bl-photo { border-radius: 0; aspect-ratio: 4 / 3; } .bl-side { margin: 0 16px; } }
+      `}</style>
+      <SiteHeader zIndex={700} right={<span />} />
+      <div className="bl">
+        <div className={seen?.photo ? 'bl-photo' : 'bl-photo skeleton'}>
+          {seen?.photo && <BoardPhoto src={seen.photo} alt="" sizes="(max-width: 900px) 100vw, 740px" eager />}
+        </div>
+        <div className="bl-side" style={{ background: '#fff', border: '1px solid #E2E8F0', borderRadius: 16, padding: 20, alignSelf: 'start' }}>
+          {seen ? <p style={{ margin: 0, color: '#0F172A', fontSize: '1.5rem', fontWeight: 800, lineHeight: 1.25, letterSpacing: '-0.02em' }}>{displayName(seen.name)}</p>
+            : <div className="skeleton" style={{ height: 30, width: '85%' }} />}
+          <div className="skeleton" style={{ height: 15, width: '55%', marginTop: 14 }} />
+          <div className="skeleton" style={{ height: 48, marginTop: 28, borderRadius: 12 }} />
+        </div>
+      </div>
+    </div>
   );
 }
 

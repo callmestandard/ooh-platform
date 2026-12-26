@@ -14,6 +14,9 @@ import { attachGuidePrices, guideText, compactNaira, GUIDE_NOTE, type GuidePrice
 import RequirePlatformAuth from '@/components/layout/RequirePlatformAuth';
 import Link from 'next/link';
 import SiteHeader from '@/components/public/SiteHeader';
+import RoadStrip from '@/components/public/RoadStrip';
+import BoardPhoto from '@/components/ui/BoardPhoto';
+import { carryBoard } from '@/lib/board-carry';
 import { computeTrustBadge, TrustBadgePill, type TrustBadge, type ActiveListingRow } from '@/lib/agent-listings';
 import { VerificationBadge, dimensionsText, illuminationText, locationText, verificationOf, UNKNOWN } from '@/lib/board-verification';
 import { FORMAT_GROUPS, formatGroup } from '@/lib/board-formats';
@@ -262,15 +265,15 @@ function BoardModal({ board, onClose, onRequestQuote, intel }: { board: Board; o
       <div style={{
         background: '#fff', borderRadius: 20, width: '100%', maxWidth: 560,
         boxShadow: '0 24px 60px rgba(0,0,0,0.18)',
-        overflow: 'hidden', animation: 'modalIn 0.2s ease', position: 'relative',
+        overflow: 'hidden', animation: 'modalIn 0.24s cubic-bezier(.23,1,.32,1)', position: 'relative',
       }}>
         {/* Photo / Mockup header */}
         <span style={{ position: 'absolute', top: 14, left: 14, zIndex: 2 }}>
           <SaveButton boardId={board.id} name={board.name} />
         </span>
         {board.photo_urls?.[0] ? (
-          <div style={{ height: 200, overflow: 'hidden', background: '#0F172A' }}>
-            <img src={board.photo_urls[0]} alt={board.name} style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: 0.9 }} />
+          <div style={{ position: 'relative', height: 240, overflow: 'hidden', background: '#0F172A' }}>
+            <BoardPhoto src={board.photo_urls[0]} alt={displayName(board.name)} sizes="560px" eager />
           </div>
         ) : (
           <div style={{ background: '#F8FAFC', padding: '24px 24px 0', borderBottom: '1px solid #F1F5F9' }}>
@@ -572,12 +575,22 @@ function MarketplaceContent() {
     <div className={view === 'map' ? 'mk-root mk-root-map' : 'mk-root'} style={{ minHeight: '100vh', flexShrink: 0, background: '#F8FAFC', fontFamily: "'Inter', -apple-system, sans-serif" }}>
       <style>{`
         @keyframes spin { to { transform: rotate(360deg); } }
-        @keyframes modalIn { from { opacity:0; transform:translateY(12px) scale(0.97); } to { opacity:1; transform:none; } }
-        @keyframes fadeUp { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:translateY(0); } }
-        .board-card { transition: box-shadow 0.18s, transform 0.18s; cursor: pointer; }
-        .board-card:hover { box-shadow: 0 8px 24px rgba(27,79,138,0.12) !important; transform: translateY(-2px); }
-        .filter-pill { transition: all 0.15s; cursor: pointer; border: none; font-family: inherit; }
-        .filter-pill:hover { opacity: 0.85; }
+        @keyframes modalIn { from { opacity:0; transform:scale(0.96); } to { opacity:1; transform:none; } }
+        @keyframes mkIn { from { opacity:0; transform:translateY(16px); } }
+        .board-card { cursor: pointer; transition: border-color .2s; }
+        .board-card:active { border-color: #1B4F8A; }
+        /* Point at a card and its floodlights come on. */
+        .bc-lamps { position: absolute; left: 12%; right: 12%; bottom: 0; z-index: 1; display: flex; justify-content: space-between; opacity: 0; transition: opacity .25s; pointer-events: none; }
+        .bc-lamps i { width: 20px; height: 5px; border-radius: 3px 3px 0 0; background: #FFE9B0; box-shadow: 0 -16px 34px 14px rgba(255,200,80,.42), 0 -4px 12px 3px rgba(255,226,150,.8); }
+        @media (hover: hover) {
+          .bc-photo img { transition: opacity .35s ease, transform .7s cubic-bezier(.23,1,.32,1) !important; }
+          .bc:hover .bc-photo img { transform: scale(1.05); }
+          .bc:hover .bc-lamps { opacity: 1; }
+          .bc:hover { border-color: #9FB9D6; }
+          .bc:hover .bc-go { background: #FFC21A; color: #0B2A52; }
+        }
+        .filter-pill { transition: background .15s, color .15s, transform .16s cubic-bezier(.23,1,.32,1); cursor: pointer; border: none; font-family: inherit; }
+        .filter-pill:active { transform: scale(.96); }
         .nav-link { color: #64748B; text-decoration: none; font-size: 0.875rem; font-weight: 500; transition: color 0.15s; }
         .nav-link:hover { color: #0F172A; }
         .mk-select { padding: 7px 26px 7px 10px; border-radius: 8px; border: 1px solid #E2E8F0; font-size: 0.8125rem; color: #374151;
@@ -596,9 +609,9 @@ function MarketplaceContent() {
         .mk-filter-btn { display: none; align-items: center; gap: 7px; height: 36px; padding: 0 13px; border-radius: 10px; border: 1px solid #E2E8F0; background: #fff; color: #0F172A; font-family: inherit; font-size: 0.8125rem; font-weight: 600; cursor: pointer; }
         .mk-filter-btn.on { border-color: #1B4F8A; color: #1B4F8A; background: #EFF6FF; }
         .mk-filter-btn b { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #1B4F8A; color: #fff; font-size: 0.6875rem; font-weight: 700; display: inline-grid; place-items: center; }
-        .mk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 16px; }
-        .bc { display: block; text-decoration: none; color: inherit; background: #fff; border: 1px solid #E8EDF2; border-radius: 16px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,0.04); }
-        .bc-photo { position: relative; height: 170px; background: #F1F5F9; overflow: hidden; }
+        .mk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
+        .bc { display: block; text-decoration: none; color: inherit; background: #fff; border: 1px solid #DCE6F0; border-radius: 12px; overflow: hidden; }
+        .bc-photo { position: relative; height: 210px; background: #F1F5F9; overflow: hidden; }
         .bc-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
         .bc-mock { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px 28px; }
         .bc-mock svg { width: auto !important; max-width: 100%; height: 100%; }
@@ -607,7 +620,7 @@ function MarketplaceContent() {
         .bc-body { padding: 14px 16px 15px; min-width: 0; }
         .bc-name { font-size: 0.9375rem; font-weight: 700; color: #0F172A; margin: 0 0 3px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
         .bc-place { font-size: 0.8125rem; color: #64748B; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .bc-spec { font-size: 0.75rem; color: #94A3B8; margin: 3px 0 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .bc-spec { font-size: 0.8125rem; color: #64748B; margin: 3px 0 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .bc-tags { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 9px; }
         .bc-fresh { display: inline-flex; align-items: center; gap: 5px; font-size: 0.6875rem; font-weight: 600; color: #047857; white-space: nowrap; }
         .bc-fresh::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: #10B981; }
@@ -616,7 +629,7 @@ function MarketplaceContent() {
         .bc-price small { font-size: 0.75rem; font-weight: 500; color: #94A3B8; letter-spacing: 0; }
         .bc-price.none { font-size: 0.8125rem; font-weight: 600; color: #64748B; letter-spacing: 0; }
         .bc-price-sub { font-size: 0.6875rem; color: #94A3B8; margin: 1px 0 0; }
-        .bc-go { font-size: 0.8125rem; font-weight: 600; color: #1B4F8A; white-space: nowrap; }
+        .bc-go { font-size: 0.8125rem; font-weight: 700; color: #1B4F8A; background: #EAF2FA; border-radius: 7px; padding: 7px 12px; white-space: nowrap; transition: background .18s, color .18s; }
         .mk-cities { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
         .mk-root-map { height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
         .mk-root-map .mk-body { max-width: none !important; width: 100%; box-sizing: border-box; padding: 10px 16px 0 !important; flex-shrink: 0; background: #fff; }
@@ -628,8 +641,9 @@ function MarketplaceContent() {
         .mk-search-inline input:focus { border-color: #1B4F8A; box-shadow: 0 0 0 3px rgba(27,79,138,0.1); }
         .mk-search-inline input.on { border-color: #1B4F8A; background: #EFF6FF; }
         @media (max-width: 640px) {
-          .mk-hero { padding: 22px 16px 18px !important; }
-          .mk-hero h1 { font-size: 1.5rem !important; margin-bottom: 14px !important; }
+          .mk-hero { padding: 24px 16px 104px !important; }
+          .mk-hero .rs { height: 84px !important; }
+          .mk-hero h1 { font-size: 1.875rem !important; margin-bottom: 14px !important; }
           .mk-hero h1 br { display: none; }
           .mk-hero-sub, .mk-hero-pill { display: none !important; }
           .mk-cities { flex-wrap: nowrap; overflow-x: auto; margin: 12px -16px 0; padding: 0 16px 2px; scrollbar-width: none; }
@@ -664,25 +678,26 @@ function MarketplaceContent() {
 
       {/* ── Hero (grid only: the map is a full-screen tool) ── */}
       {view === 'grid' && <div style={{
-        background: 'linear-gradient(135deg, #0F172A 0%, #1B4F8A 100%)',
-        padding: '52px 24px 40px',
+        background: 'linear-gradient(#0A1836, #1B4F8A 78%, #3A72B0)',
+        padding: '56px 24px 168px', position: 'relative',
       }} className="mk-hero">
-        <div style={{ maxWidth: 900, margin: '0 auto' }}>
+        <RoadStrip height={132} />
+        <div style={{ maxWidth: 1052, margin: '0 auto', position: 'relative' }}>
           <div className="mk-hero-pill" style={{
             display: 'inline-flex', alignItems: 'center', gap: 8,
-            background: 'rgba(255,255,255,0.1)', borderRadius: 999, padding: '4px 12px', marginBottom: 20,
+            marginBottom: 14,
           }}>
-            <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#F59E0B' }} />
-            <span style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.7)', fontWeight: 500 }}>{SHOW_AVAILABILITY ? `${availableCount} boards available now` : `${availableCount} boards listed`}</span>
+            <span style={{ fontSize: '1rem', color: '#FFC21A', fontWeight: 600 }}>{SHOW_AVAILABILITY ? `${availableCount} boards available now` : `${availableCount} boards listed`}</span>
           </div>
           <h1 style={{
-            fontSize: '2.5rem', fontWeight: 800, color: '#fff',
-            letterSpacing: '-0.04em', lineHeight: 1.1, margin: '0 0 14px',
+            fontFamily: "var(--font-archivo), 'Arial Black', sans-serif", fontStretch: '112%',
+            fontSize: 'clamp(2rem, 4.4vw, 3.75rem)', fontWeight: 800, color: '#fff',
+            letterSpacing: '-0.03em', lineHeight: 1, margin: '0 0 16px', textWrap: 'balance',
           }}>
-            Find a billboard{' '}<br />anywhere in Nigeria
+            Find a billboard anywhere in Nigeria
           </h1>
-          <p className="mk-hero-sub" style={{ fontSize: '1rem', color: 'rgba(255,255,255,0.6)', margin: '0 0 28px', maxWidth: 480, lineHeight: 1.6 }}>
-            {SHOW_PRICES ? 'Photos, locations and guide prices from the media owners. Request a board and get a quote.' : 'Photos and locations from the media owners. Request a board and the owner sends you a price.'}
+          <p className="mk-hero-sub" style={{ fontSize: '1.0625rem', color: '#DCE8F6', margin: '0 0 26px', maxWidth: 480, lineHeight: 1.6 }}>
+            {SHOW_PRICES ? 'Photos, locations and guide prices from the media owners. Request a board and get a quote.' : 'Photos and locations from the media owners. Request a board and our team sends you a quotation.'}
           </p>
 
           {/* Search bar */}
@@ -713,11 +728,11 @@ function MarketplaceContent() {
                 className="filter-pill"
                 onClick={() => changeState(QUICK_CITY_STATE[city] ?? city)}
                 style={{
-                  padding: '6px 14px', borderRadius: 999, fontSize: '0.8125rem', fontWeight: 500,
+                  padding: '6px 14px', borderRadius: 999, fontSize: '0.875rem', fontWeight: 600,
                   background: (stateFilter === (QUICK_CITY_STATE[city] ?? city))
-                    ? '#fff' : 'rgba(255,255,255,0.12)',
+                    ? '#FFC21A' : 'rgba(10,24,54,0.55)',
                   color: (stateFilter === (QUICK_CITY_STATE[city] ?? city))
-                    ? '#1B4F8A' : 'rgba(255,255,255,0.7)',
+                    ? '#0B2A52' : '#fff',
                 }}
               >
                 {city === 'all' ? 'All cities' : city}
@@ -840,8 +855,17 @@ function MarketplaceContent() {
 
         {/* Loading */}
         {loading && (
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '80px 0' }}>
-            <div style={{ width: 28, height: 28, border: '2px solid #E2E8F0', borderTopColor: '#1B4F8A', borderRadius: '50%', animation: 'spin 0.7s linear infinite' }} />
+          <div className="mk-grid" role="status" aria-label="Loading boards">
+            {Array.from({ length: 9 }, (_, i) => (
+              <div key={i} className="bc" aria-hidden="true">
+                <div className="bc-photo skeleton" style={{ borderRadius: 0 }} />
+                <div className="bc-body">
+                  <div className="skeleton" style={{ height: 17, width: '82%' }} />
+                  <div className="skeleton" style={{ height: 13, width: '46%', marginTop: 9 }} />
+                  <div className="skeleton" style={{ height: 13, width: '60%', marginTop: 9 }} />
+                </div>
+              </div>
+            ))}
           </div>
         )}
 
@@ -895,13 +919,15 @@ function MarketplaceContent() {
                   key={board.id}
                   href={boardPath(board)}
                   className="board-card bc"
-                  style={{ animation: `fadeUp 0.25s ease ${Math.min(i, 12) * 0.03}s both` }}
+                  onClick={() => carryBoard(board)}
+                  style={{ animation: `mkIn 0.45s cubic-bezier(.23,1,.32,1) ${Math.min(i, 8) * 0.035}s both` }}
                 >
                   {/* Photo when we have one, otherwise the format illustration */}
                   <div className="bc-photo">
                     {board.photo_urls?.[0]
-                      ? <img src={board.photo_urls[0]} alt={board.name} loading="lazy" />
+                      ? <BoardPhoto src={board.photo_urls[0]} alt={displayName(board.name)} eager={i < 3} sizes="(max-width: 640px) 120px, (max-width: 1000px) 50vw, 360px" />
                       : <div className="bc-mock"><BoardMockup format={board.format} illuminated={!!board.illuminated} status={board.status} /></div>}
+                    <span className="bc-lamps" aria-hidden="true"><i /><i /><i /></span>
                     <span className="bc-save"><SaveButton boardId={board.id} name={displayName(board.name)} /></span>
                     {board.status !== 'available' && <span className="bc-status"><StatusBadge status={board.status} /></span>}
                   </div>
@@ -921,7 +947,7 @@ function MarketplaceContent() {
                         </p>
                         {priced && !effectiveRate(board) && <p className="bc-price-sub">Guide price</p>}
                       </div>
-                      <span className="bc-go">View →</span>
+                      <span className="bc-go">View board</span>
                     </div>
                   </div>
                 </Link>

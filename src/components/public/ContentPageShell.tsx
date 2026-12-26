@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import SiteHeader from '@/components/public/SiteHeader';
+import RoadStrip from '@/components/public/RoadStrip';
 
 type Props = {
   eyebrow: string;
@@ -14,10 +15,11 @@ export default function ContentPageShell({ eyebrow, title, intro, children }: Pr
     <div style={{ minHeight: '100vh', background: '#F8FAFC', fontFamily: "'Inter', sans-serif", color: '#0F172A' }}>
       <SiteHeader />
 
-      <header style={{ background: 'linear-gradient(160deg, #0F172A 0%, #1B4F8A 100%)', padding: '52px 24px 48px' }}>
-        <div style={{ maxWidth: 820, margin: '0 auto' }}>
+      <header style={{ position: 'relative', background: 'linear-gradient(#0A1836, #1B4F8A 78%, #3A72B0)', padding: '52px 24px 160px' }}>
+        <RoadStrip />
+        <div style={{ maxWidth: 820, margin: '0 auto', position: 'relative' }}>
           <p style={{ color: '#BFDBFE', fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', margin: '0 0 12px' }}>{eyebrow}</p>
-          <h1 style={{ color: '#fff', fontSize: 'clamp(1.75rem, 4vw, 2.5rem)', fontWeight: 800, letterSpacing: '-0.03em', lineHeight: 1.15, margin: '0 0 14px' }}>{title}</h1>
+          <h1 style={{ color: '#fff', fontFamily: "var(--font-archivo), 'Arial Black', sans-serif", fontStretch: '112%', fontSize: 'clamp(2rem, 4.4vw, 3.25rem)', fontWeight: 800, letterSpacing: '-0.03em', lineHeight: 1.02, margin: '0 0 14px' }}>{title}</h1>
           <p style={{ color: '#CBD5E1', fontSize: '1rem', lineHeight: 1.6, margin: 0, maxWidth: 640 }}>{intro}</p>
         </div>
       </header>

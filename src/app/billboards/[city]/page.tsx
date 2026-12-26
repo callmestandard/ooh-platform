@@ -11,6 +11,8 @@ import { boardPath, citySlug as toSlug } from '@/lib/public-links';
 import { displayName } from '@/lib/display-name';
 import PricingFaqList, { pricingFaqs, faqJsonLd } from '@/components/PricingFaq';
 import SiteHeader from '@/components/public/SiteHeader';
+import RoadStrip from '@/components/public/RoadStrip';
+import BoardPhoto from '@/components/ui/BoardPhoto';
 import WhatsAppButton from '@/components/WhatsAppButton';
 import SaveButton from '@/components/shortlist/SaveButton';
 import ShortlistTray from '@/components/shortlist/ShortlistTray';
@@ -87,6 +89,8 @@ async function fetchCityData(slug: string) {
     .select('id, city')
     .eq('status', 'available')
     .not('city', 'is', null);
+  // Fail loudly, so visitors keep the last good page instead of an empty one.
+  if (allCitiesRes.error) throw new Error(`Could not load cities: ${allCitiesRes.error.message}`);
   // Exact rates are private; buyers see rounded guide ranges (migration 051).
   const guides: Record<string, GuidePrice> = SHOW_PRICES ? await fetchGuidePrices((allCitiesRes.data || []).map(r => r.id as string), db) : {};
   // Find the city by its slug, so "benin-city" finds "Benin City".
@@ -98,6 +102,7 @@ async function fetchCityData(slug: string) {
     .order('verification_status', { ascending: false })
     .order('created_at', { ascending: false })
     .limit(200);
+  if (boardsRes.error) throw new Error(`Could not load boards: ${boardsRes.error.message}`);
 
   const boards: DBBoard[] = (boardsRes.data || []).map(b => ({ ...b, guide: guides[b.id] ?? null }));
   const allBoardRows: { id: string; city: string }[] = allCitiesRes.data || [];
@@ -256,9 +261,13 @@ export default async function CityPage({ params }: { params: Promise<{ city: str
       />
 
       <style>{`
-        .city-board-card { transition: box-shadow 0.18s, transform 0.18s; text-decoration: none; color: inherit; display: block; }
-        .city-board-photo img { position: absolute; inset: 0; }
-        .city-board-card:hover { box-shadow: 0 16px 40px -12px rgba(27,79,138,0.18) !important; transform: translateY(-2px); }
+        .city-board-card { transition: border-color .18s; text-decoration: none; color: inherit; display: block; }
+        @media (hover: hover) {
+          .city-board-photo img { transition: opacity .35s ease, transform .7s cubic-bezier(.23,1,.32,1) !important; }
+          .city-board-card:hover .city-board-photo img { transform: scale(1.05); }
+          .city-board-card:hover { border-color: #9FB9D6 !important; }
+          .city-board-card:hover .city-board-go { background: #FFC21A !important; color: #0B2A52 !important; }
+        }
         .city-cta-btn { transition: background 0.15s, box-shadow 0.15s; }
         .city-cta-btn:hover { filter: brightness(0.94); }
         .city-link-pill:hover { background: #1B4F8A !important; color: #fff !important; }
@@ -272,7 +281,8 @@ export default async function CityPage({ params }: { params: Promise<{ city: str
           .city-stat-item  { min-width: 140px !important; }
           .city-format-table { font-size: 0.8125rem !important; }
           .city-format-table th, .city-format-table td { padding: 11px 14px !important; }
-          .city-hero { padding: 28px 16px 28px !important; }
+          .city-hero { padding: 28px 16px 120px !important; }
+          .city-hero .rs { height: 84px !important; }
           .city-hero-sub { font-size: 0.9375rem !important; margin-bottom: 22px !important; }
           .city-stats-strip { display: grid !important; grid-template-columns: 1fr 1fr; gap: 0 !important; }
           .city-stat-item { min-width: 0 !important; padding: 14px 16px !important; border-left: none !important; }
@@ -298,10 +308,11 @@ export default async function CityPage({ params }: { params: Promise<{ city: str
 
       {/* ── HERO ──────────────────────────────────────────────────────────── */}
       <div className="city-hero" style={{
-        background: 'linear-gradient(160deg, #0F172A 0%, #1B4F8A 100%)',
-        padding: '56px 24px 52px',
+        position: 'relative', background: 'linear-gradient(#0A1836, #1B4F8A 78%, #3A72B0)',
+        padding: '56px 24px 176px',
       }}>
-        <div style={{ maxWidth: 960, margin: '0 auto' }}>
+        <RoadStrip height={132} />
+        <div style={{ maxWidth: 1100, margin: '0 auto', position: 'relative' }}>
           {/* Breadcrumb */}
           <nav aria-label="breadcrumb" style={{ marginBottom: 20 }}>
             <span style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -314,14 +325,14 @@ export default async function CityPage({ params }: { params: Promise<{ city: str
           </nav>
 
           <h1 className="city-hero-h1" style={{
-            color: '#fff', fontSize: '2.5rem', fontWeight: 800,
-            letterSpacing: '-0.04em', lineHeight: 1.15, margin: '0 0 16px',
+            color: '#fff', fontFamily: "var(--font-archivo), 'Arial Black', sans-serif", fontStretch: '112%', fontSize: 'clamp(2rem, 4.4vw, 3.25rem)', fontWeight: 800,
+            letterSpacing: '-0.03em', lineHeight: 1.02, margin: '0 0 16px', textWrap: 'balance',
           }}>
             Billboard &amp; OOH Advertising<br />in {cityName}
           </h1>
 
           <p className="city-hero-sub" style={{
-            color: '#94A3B8', fontSize: '1.0625rem', lineHeight: 1.65,
+            color: '#DCE8F6', fontSize: '1.0625rem', lineHeight: 1.65,
             margin: '0 0 36px', maxWidth: 560,
           }}>
             {count} billboard{count !== 1 ? 's' : ''} from their media owners. See photos and locations, then request a price.
@@ -330,7 +341,7 @@ export default async function CityPage({ params }: { params: Promise<{ city: str
           {/* Stats strip */}
           <div className="city-stats-strip" style={{
             display: 'flex', alignItems: 'stretch', gap: 0,
-            background: 'rgba(255,255,255,0.06)', borderRadius: 14,
+            background: 'rgba(10,24,54,0.5)', borderRadius: 14,
             border: '1px solid rgba(255,255,255,0.10)',
             overflow: 'hidden',
           }}>
@@ -354,7 +365,7 @@ export default async function CityPage({ params }: { params: Promise<{ city: str
                 <div style={{ color: '#fff', fontSize: '1.5rem', fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 1 }}>
                   {stat.value}
                 </div>
-                <div style={{ color: '#64748B', fontSize: '0.75rem', fontWeight: 500, marginTop: 5, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                <div style={{ color: '#C5D6EC', fontSize: '0.875rem', fontWeight: 500, marginTop: 6 }}>
                   {stat.label}
                 </div>
               </div>
@@ -506,12 +517,7 @@ export default async function CityPage({ params }: { params: Promise<{ city: str
                       </span>
                       {photo
                         ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            src={photo}
-                            alt={board.name}
-                            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                          />
+                          <BoardPhoto src={photo} alt={displayName(board.name)} sizes="(max-width: 768px) 116px, 360px" />
                         )
                         : (
                           <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8 }}>

@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import RoadStrip from '@/components/public/RoadStrip';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
@@ -153,38 +154,36 @@ export default function SignupPage() {
     <div style={{ minHeight: '100vh', background: '#F8FAFC', display: 'flex', fontFamily: "'Inter', -apple-system, sans-serif" }}>
 
       {/* Left panel */}
-      <div className="auth-split-left" style={{ width: '42%', background: '#0F172A', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: '48px', position: 'relative', overflow: 'hidden' }}>
-        <div style={{ position: 'absolute', inset: 0, opacity: 0.03, backgroundImage: 'linear-gradient(rgba(255,255,255,0.8) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.8) 1px, transparent 1px)', backgroundSize: '40px 40px' }} />
+      <div className="auth-split-left" style={{ width: '42%', background: 'linear-gradient(#0A1836, #1B4F8A 80%, #3A72B0)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: '48px 48px 190px', position: 'relative', overflow: 'hidden' }}>
+        <RoadStrip height={150} />
         <div style={{ position: 'relative' }}>
           <Link href="/" style={{ textDecoration: 'none' }}><OOHLogo onDark /></Link>
         </div>
         <div style={{ position: 'relative' }}>
-          <h1 style={{ fontSize: '2rem', fontWeight: 800, color: '#F8FAFC', letterSpacing: '-0.04em', lineHeight: 1.15, margin: '0 0 16px' }}>
+          <h1 style={{ fontFamily: "var(--font-archivo), 'Arial Black', sans-serif", fontStretch: '112%', fontSize: 'clamp(2rem, 3.2vw, 3rem)', fontWeight: 800, color: '#fff', letterSpacing: '-0.03em', lineHeight: 1, textWrap: 'balance', margin: '0 0 16px' }}>
             {MVP_MODE ? <>Find and book billboards across Nigeria</> : <>Join Nigeria&apos;s OOH operating system</>}
           </h1>
-          <p style={{ fontSize: '0.9375rem', color: 'rgba(255,255,255,0.45)', lineHeight: 1.6, margin: '0 0 32px', maxWidth: 300 }}>
+          <p style={{ fontSize: '1.0625rem', color: '#DCE8F6', lineHeight: 1.6, margin: '0 0 28px', maxWidth: 340 }}>
             {MVP_MODE ? 'Buyers find the right locations. Media owners get real requests.' : 'Agencies plan smarter. Owners earn more. Brands see results.'}
           </p>
           {(MVP_MODE ? [
-            { icon: '📍', text: 'Browse locations with photos, size and verification status' },
-            { icon: '📨', text: 'Request a location and we send you a quotation' },
-            { icon: '🤝', text: 'Agree the terms in one conversation' },
-            { icon: '✅', text: 'Our team confirms the booking with the owner' },
+            { text: 'Browse locations with photos, size and verification status' },
+            { text: 'Request a location and we send you a quotation' },
+            { text: 'Agree the terms in one conversation' },
+            { text: 'Our team confirms the booking with the owner' },
           ] : [
-            { icon: '📋', text: 'Plan campaigns with AI-powered board selection' },
-            { icon: '🤝', text: 'Negotiate and book boards in real time' },
-            { icon: '📸', text: 'Verify proof of posting with GPS-tagged photos' },
-            { icon: '🧾', text: 'End-to-end billing from owner to client' },
+            { text: 'Plan campaigns with AI-powered board selection' },
+            { text: 'Negotiate and book boards in real time' },
+            { text: 'Verify proof of posting with GPS-tagged photos' },
+            { text: 'End-to-end billing from owner to client' },
           ]).map(f => (
             <div key={f.text} style={{ display: 'flex', alignItems: 'flex-start', gap: 12, marginBottom: 14 }}>
-              <span style={{ fontSize: '1rem', flexShrink: 0, marginTop: 1 }}>{f.icon}</span>
-              <p style={{ fontSize: '0.8125rem', color: 'rgba(255,255,255,0.55)', margin: 0, lineHeight: 1.5 }}>{f.text}</p>
+              <span aria-hidden style={{ width: 18, height: 18, marginTop: 3, flexShrink: 0, borderRadius: '50%', background: '#FFC21A', color: '#0B2A52', display: 'grid', placeItems: 'center', fontSize: '0.6875rem', fontWeight: 700 }}>✓</span>
+              <p style={{ fontSize: '0.9375rem', color: '#fff', margin: 0, lineHeight: 1.5 }}>{f.text}</p>
             </div>
           ))}
         </div>
-        <p style={{ position: 'relative', fontSize: '0.75rem', color: 'rgba(255,255,255,0.2)', margin: 0 }}>
-          © 2026 OOH Platform
-        </p>
+        <span />
       </div>
 
       {/* Right panel */}

@@ -8,6 +8,7 @@ import { MVP_MODE, roleHome } from '@/lib/mvp';
 import { supabase } from '@/lib/supabase';
 import { safeRedirect } from '@/lib/safe-redirect';
 import AuthMobileLogo from '@/components/AuthMobileLogo';
+import RoadStrip from '@/components/public/RoadStrip';
 
 // onDark: for the dark brand panel, where the usual navy and black vanish.
 function OOHLogoLarge({ onDark = false }: { onDark?: boolean } = {}) {
@@ -136,65 +137,46 @@ function LoginContent() {
       {/* Left panel — branding */}
       <div className="auth-split-left" style={{
         width: '45%',
-        background: '#0F172A',
+        background: 'linear-gradient(#0A1836, #1B4F8A 80%, #3A72B0)',
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
-        padding: '48px',
+        padding: '48px 48px 190px',
         position: 'relative',
         overflow: 'hidden',
       }}>
-        <div style={{
-          position: 'absolute', inset: 0, opacity: 0.03,
-          backgroundImage: 'linear-gradient(rgba(255,255,255,0.8) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.8) 1px, transparent 1px)',
-          backgroundSize: '40px 40px',
-        }} />
+        <RoadStrip height={150} />
 
         <div style={{ position: 'relative' }}>
           <OOHLogoLarge onDark />
         </div>
 
         <div style={{ position: 'relative' }}>
-          <div style={{
-            display: 'inline-flex', alignItems: 'center', gap: '8px',
-            background: 'rgba(27,79,138,0.4)', border: '1px solid rgba(27,79,138,0.6)',
-            borderRadius: '999px', padding: '5px 14px', marginBottom: '24px',
-          }}>
-            <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#F59E0B' }} />
-            <span style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.7)', fontWeight: 500 }}>
-              Nigeria&apos;s OOH operating system
-            </span>
-          </div>
-
           <h1 style={{
-            fontSize: '2.25rem', fontWeight: 800, color: '#F8FAFC',
-            letterSpacing: '-0.04em', lineHeight: 1.1, margin: '0 0 16px',
+            fontFamily: "var(--font-archivo), 'Arial Black', sans-serif", fontStretch: '112%', fontSize: 'clamp(2rem, 3.2vw, 3rem)', fontWeight: 800, color: '#fff', textWrap: 'balance',
+            letterSpacing: '-0.03em', lineHeight: 1, margin: '0 0 16px',
           }}>
             The operating system for outdoor advertising
           </h1>
           <p style={{
-            fontSize: '1rem', color: 'rgba(255,255,255,0.45)',
+            fontSize: '1.0625rem', color: '#DCE8F6',
             lineHeight: 1.6, margin: 0, maxWidth: '340px',
           }}>
-            {MVP_MODE ? 'Find billboards across Nigeria and ask their owners for a price.' : 'Where billboard owners list space, agencies plan campaigns, and brands see results in real time.'}
+            {MVP_MODE ? 'Find billboards across Nigeria and get a written quotation from our team.' : 'Where billboard owners list space, agencies plan campaigns, and brands see results in real time.'}
           </p>
 
           {/* No figures here: only statements that are always true (no invented stats). */}
           <ul style={{ listStyle: 'none', padding: 0, margin: '40px 0 0', display: 'grid', gap: '12px' }}>
             {['Boards across Nigeria, with photos and locations', 'Ask for a price; we confirm with the owner', 'A written quotation before anything is booked'].map(t => (
-              <li key={t} style={{ display: 'flex', gap: '10px', alignItems: 'center', fontSize: '0.875rem', color: 'rgba(255,255,255,0.7)' }}>
-                <span aria-hidden style={{ width: 18, height: 18, borderRadius: '50%', background: 'rgba(245,158,11,0.15)', color: '#F59E0B', display: 'grid', placeItems: 'center', fontSize: '0.6875rem', fontWeight: 700 }}>✓</span>
+              <li key={t} style={{ display: 'flex', gap: '10px', alignItems: 'center', fontSize: '0.9375rem', color: '#fff' }}>
+                <span aria-hidden style={{ width: 18, height: 18, borderRadius: '50%', background: '#FFC21A', color: '#0B2A52', display: 'grid', placeItems: 'center', fontSize: '0.6875rem', fontWeight: 700 }}>✓</span>
                 {t}
               </li>
             ))}
           </ul>
         </div>
 
-        <div style={{ position: 'relative' }}>
-          <p style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.2)', margin: 0 }}>
-            © 2026 OOH Platform · Built for Nigeria, built for the world
-          </p>
-        </div>
+        <span />
       </div>
 
       {/* Right panel — login form */}

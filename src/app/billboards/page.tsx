@@ -4,6 +4,7 @@ import { createClient } from '@supabase/supabase-js';
 import Link from 'next/link';
 import { citySlug } from '@/lib/public-links';
 import SiteHeader from '@/components/public/SiteHeader';
+import RoadStrip from '@/components/public/RoadStrip';
 import WhatsAppButton from '@/components/WhatsAppButton';
 import ShortlistTray from '@/components/shortlist/ShortlistTray';
 import { SHOW_PRICES } from '@/lib/mvp';
@@ -57,12 +58,14 @@ async function fetchCities(): Promise<CityRow[]> {
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
   );
-  const { data } = await db
+  const { data, error } = await db
     .from('boards')
     .select('id, city, state, format')
     .eq('status', 'available')
     .not('city', 'is', null);
 
+  // Fail loudly, so visitors keep the last good page instead of "0 boards".
+  if (error) throw new Error(`Could not load cities: ${error.message}`);
   if (!data?.length) return [];
   // Exact rates are private; ranges come from the public guide prices (migration 051).
   const guides = SHOW_PRICES ? await fetchGuidePrices((data as { id: string }[]).map(r => r.id), db) : {};
@@ -99,8 +102,9 @@ export default async function BillboardsIndexPage() {
   return (
     <>
       <style>{`
-        .city-card { transition: box-shadow 0.18s, transform 0.18s; }
-        .city-card:hover { box-shadow: 0 16px 40px -12px rgba(27,79,138,0.16) !important; transform: translateY(-2px); }
+        .city-card { transition: border-color .18s, transform .16s cubic-bezier(.23,1,.32,1); }
+        .city-card:hover { border-color: #1B4F8A !important; }
+        .city-card:active { transform: scale(.985); }
         .city-card:hover .city-card-cta { color: #1B4F8A !important; }
         @media (max-width: 900px) {
           .idx-city-grid { grid-template-columns: repeat(2, 1fr) !important; }
@@ -117,25 +121,24 @@ export default async function BillboardsIndexPage() {
 
       {/* ── HERO ── */}
       <div style={{
-        background: 'linear-gradient(160deg, #0F172A 0%, #1B4F8A 100%)',
-        padding: '60px 24px 56px',
+        position: 'relative', background: 'linear-gradient(#0A1836, #1B4F8A 78%, #3A72B0)',
+        padding: '60px 24px 180px',
       }}>
-        <div style={{ maxWidth: 800, margin: '0 auto', textAlign: 'center' }}>
+        <RoadStrip height={132} />
+        <div style={{ maxWidth: 800, margin: '0 auto', textAlign: 'center', position: 'relative' }}>
           <div style={{
-            display: 'inline-block', padding: '5px 14px', borderRadius: 20,
-            background: 'rgba(255,255,255,0.10)', border: '1px solid rgba(255,255,255,0.18)',
-            color: '#BFDBFE', fontSize: '0.8125rem', fontWeight: 600, marginBottom: 20,
+            color: '#FFC21A', fontSize: '1rem', fontWeight: 600, marginBottom: 14,
           }}>
             {totalBoards} board{totalBoards !== 1 ? 's' : ''} in {totalCities} cit{totalCities !== 1 ? 'ies' : 'y'}
           </div>
           <h1 className="idx-hero-h1" style={{
-            color: '#fff', fontSize: '2.5rem', fontWeight: 800,
-            letterSpacing: '-0.04em', lineHeight: 1.15, margin: '0 0 16px',
+            color: '#fff', fontFamily: "var(--font-archivo), 'Arial Black', sans-serif", fontStretch: '112%', fontSize: 'clamp(2rem, 4.4vw, 3.25rem)', fontWeight: 800,
+            letterSpacing: '-0.03em', lineHeight: 1.02, margin: '0 0 16px', textWrap: 'balance',
           }}>
             Billboard &amp; OOH Advertising<br />Locations in Nigeria
           </h1>
           <p style={{
-            color: '#94A3B8', fontSize: '1.0625rem', lineHeight: 1.65,
+            color: '#DCE8F6', fontSize: '1.0625rem', lineHeight: 1.65,
             margin: '0 0 32px', maxWidth: 560, marginLeft: 'auto', marginRight: 'auto',
           }}>
             Billboards across Nigeria. Pick a city, see each board&apos;s photos and location, and request a quotation.

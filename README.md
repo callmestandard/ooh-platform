@@ -109,7 +109,13 @@ src/
     api/                 Server routes: PDFs, emails, imports, invoices, cron jobs
     p/ s/ o/ poe/ ...    Short public links (proposal, share, owner link, photo evidence)
   components/          Reusable pieces, grouped by area (quotations/, boards/, map/, ...)
+    home/                The home page: the 3D drive (TheDrive, road-scene), the
+                         night map of Nigeria, and the strip of real boards.
+                         FullHome.tsx is the older page, shown when MVP_MODE is off
+    public/RoadStrip     The animated road at the foot of public page headers
+    ui/BoardPhoto        Shows a board photo resized for the screen: use it for every board photo
   lib/                 Logic shared between pages, one topic per file:
+    board-carry.ts       Lets a board page open with the photo just tapped
     mvp.ts               Launch switches and which pages each role can open
     quotations*.ts       Quotation maths (prices, margins) and actions
     availability-requests.ts   Buyer requests and owner replies
@@ -120,7 +126,8 @@ src/
     require-auth.ts      Checks who is calling an API route
     types.ts             Shared data shapes
 supabase/migrations/   Every database change, numbered in order (001 to 070)
-scripts/               Test, backup and data scripts (see "Testing")
+scripts/               Test, backup and data scripts (see "Testing");
+                       geo/home-map.mjs redraws the home page's map of Nigeria
 public/                Images, icons, and the service worker (sw.js)
 supabase/legacy/       The original table setup, from before numbered migrations (see its README)
 docs/                  Extra notes (ACTIVITY_HOOKS.md: what writes to the activity log)
