@@ -8,6 +8,7 @@ type ToastItem = {
   id: number;
   message: string;
   variant: ToastVariant;
+  leaving?: boolean;
 };
 
 type ToastAPI = {
@@ -42,7 +43,9 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   const toast = useCallback((message: string, variant: ToastVariant = 'info') => {
     const id = ++nextId.current;
     setToasts(prev => [...prev, { id, message, variant }]);
-    setTimeout(() => remove(id), 3500);
+    // Slide out the way it came in, then drop it.
+    setTimeout(() => setToasts(prev => prev.map(t => (t.id === id ? { ...t, leaving: true } : t))), 3500);
+    setTimeout(() => remove(id), 3750);
   }, [remove]);
 
   const api: ToastAPI = {
@@ -72,6 +75,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
           return (
             <div
               key={t.id}
+              role={t.variant === 'error' ? 'alert' : 'status'}
               style={{
                 display: 'flex',
                 alignItems: 'center',
@@ -84,7 +88,9 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                 minWidth: 240,
                 maxWidth: 360,
                 pointerEvents: 'auto',
-                animation: 'toast-in 0.2s ease',
+                animation: 'toast-in 0.35s cubic-bezier(.23,1,.32,1)',
+                opacity: t.leaving ? 0 : 1, transform: t.leaving ? 'translateX(24px)' : 'none',
+                transition: 'opacity 0.22s ease, transform 0.22s ease',
               }}
             >
               <span style={{
@@ -102,7 +108,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
           );
         })}
       </div>
-      <style>{`@keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }`}</style>
+      <style>{`@keyframes toast-in { from { opacity: 0; transform: translateX(24px); } }`}</style>
     </ToastContext.Provider>
   );
 }

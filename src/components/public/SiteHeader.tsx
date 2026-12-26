@@ -48,7 +48,9 @@ export default function SiteHeader({ active, right, zIndex = 100 }: {
         .site-head-left { display: flex; align-items: center; gap: 32px; min-width: 0; }
         .site-head-logo { display: flex; flex-shrink: 0; }
         .site-head-links { display: flex; gap: 22px; }
-        .site-head-links a { color: #475569; font-size: 0.875rem; font-weight: 500; text-decoration: none; white-space: nowrap; transition: color .12s; }
+        .site-head-links a { position: relative; color: #3B4C62; font-size: 0.9375rem; font-weight: 500; text-decoration: none; white-space: nowrap; padding: 19px 0; transition: color .12s; }
+        .site-head-links a::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: #FFC21A; transform: scaleX(0); transform-origin: left; transition: transform .28s cubic-bezier(.23,1,.32,1); }
+        .site-head-links a:hover::after, .site-head-links a[data-on="true"]::after { transform: none; }
         .site-head-links a:hover, .site-head-links a[data-on="true"] { color: #1B4F8A; }
         .site-head-links a[data-on="true"] { font-weight: 600; }
         .site-head-right { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }

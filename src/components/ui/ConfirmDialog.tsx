@@ -34,7 +34,7 @@ export function ConfirmDialog({
         position: 'fixed', inset: 0, zIndex: 10000,
         background: 'rgba(15,23,42,0.6)',
         display: 'flex', alignItems: 'center', justifyContent: 'center',
-        padding: 16,
+        padding: 16, animation: 'fadeIn 0.18s ease',
       }}
       onClick={onCancel}
     >
@@ -42,8 +42,9 @@ export function ConfirmDialog({
         style={{
           background: '#fff', borderRadius: 14, padding: '28px 28px 24px',
           width: '100%', maxWidth: 420,
-          boxShadow: '0 20px 60px rgba(0,0,0,0.25)',
+          boxShadow: '0 20px 60px rgba(0,0,0,0.25)', animation: 'dialogIn 0.24s cubic-bezier(.23,1,.32,1)',
         }}
+        role="dialog" aria-modal="true" aria-label={title}
         onClick={e => e.stopPropagation()}
       >
         {variant === 'danger' && (

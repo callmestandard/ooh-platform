@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
 @import 'mapbox-gl/dist/mapbox-gl.css';
 
 @tailwind base;
@@ -429,6 +428,21 @@ textarea.input { resize: vertical; min-height: 80px; }
   50%       { opacity: 1; }
 }
 .glow-pulse { animation: glowPulse 2.5s ease-in-out infinite; }
+
+@keyframes dialogIn { from { opacity: 0; transform: scale(0.96); } }
+
+/* Every button gives a little when pressed. :where() keeps this weaker than
+   any style a component sets for itself. */
+:where(button:not(:disabled), a.btn) { transition: transform 0.16s cubic-bezier(0.23,1,0.32,1), background-color 0.15s, border-color 0.15s, color 0.15s; }
+:where(button:not(:disabled), a.btn):active { transform: scale(0.97); }
+
+/* Moving to another dashboard page: a quick fade so it doesn't blink. */
+.ooh-main > * { animation: fadeIn 0.18s ease; }
+
+/* People who ask their device for less motion get still pages. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
 
 /* ── Toast ── */
 .toast {
