@@ -21,6 +21,7 @@ import { useToast } from '@/components/ui/Toast';
 import { getActivityActor, logActivity } from '@/lib/activity-log';
 import PrintStatusPanel from '@/components/print/PrintStatusPanel';
 import { attachVisibleRates, fillOwnerAgreedRates } from '@/lib/board-rates';
+import { MyPriceSetting } from '@/components/owner/PriceChoice';
 import { type PrintTask, PRINT_STATUS_LABELS, PRINT_STATUS_STYLE, fetchPrintTasksForBookings } from '@/lib/print-tasks';
 import OwnerBoards from '@/components/owner/OwnerBoards';
 import { mvpTabs } from '@/lib/mvp';
@@ -980,7 +981,10 @@ function OwnerContent() {
               </button>
             </div>
           ) : (
+            <>
+            <MyPriceSetting />
             <OwnerBoards boards={boards} formatNaira={formatNaira} onEdit={openEdit} onToggleStatus={toggleBoardStatus} />
+            </>
           )}
         </div>
       )}

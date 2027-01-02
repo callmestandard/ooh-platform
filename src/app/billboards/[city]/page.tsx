@@ -17,6 +17,8 @@ import WhatsAppButton from '@/components/WhatsAppButton';
 import SaveButton from '@/components/shortlist/SaveButton';
 import ShortlistTray from '@/components/shortlist/ShortlistTray';
 import { SHOW_PRICES } from '@/lib/mvp';
+import { fetchPublicPrices } from '@/lib/price-choice';
+import { compactNaira } from '@/lib/guide-prices';
 
 export const revalidate = 3600;
 
@@ -63,7 +65,8 @@ type DBBoard = {
   name: string;
   address: string;
   format: string;
-  asking_rate: number;
+  /** The owner's monthly price, when they agreed to show it. */
+  asking_rate: number | null;
   width: number | null;
   height: number | null;
   illuminated: boolean | null;
@@ -104,7 +107,9 @@ async function fetchCityData(slug: string) {
     .limit(200);
   if (boardsRes.error) throw new Error(`Could not load boards: ${boardsRes.error.message}`);
 
-  const boards: DBBoard[] = (boardsRes.data || []).map(b => ({ ...b, guide: guides[b.id] ?? null }));
+  // While prices are off, only the ones owners agreed to show (071).
+  const prices = SHOW_PRICES ? {} : await fetchPublicPrices((boardsRes.data || []).map(b => b.id as string), db);
+  const boards: DBBoard[] = (boardsRes.data || []).map(b => ({ ...b, asking_rate: prices[b.id] ?? null, guide: guides[b.id] ?? null }));
   const allBoardRows: { id: string; city: string }[] = allCitiesRes.data || [];
 
   // aggregate all cities
@@ -214,7 +219,7 @@ export default async function CityPage({ params }: { params: Promise<{ city: str
   const verifiedCount = boards.filter(b => b.verification_status && b.verification_status !== 'pending').length;
   const mapBoards: CityMapBoard[] = boards
     .filter(b => b.latitude && b.longitude)
-    .map(b => ({ id: b.id, name: b.name, format: b.format, price: b.guide ? `${guideText(b.guide)}/mo guide` : null, lat: b.latitude!, lng: b.longitude! }));
+    .map(b => ({ id: b.id, name: b.name, format: b.format, price: b.asking_rate ? `${compactNaira(b.asking_rate)}/mo` : b.guide ? `${guideText(b.guide)}/mo guide` : null, lat: b.latitude!, lng: b.longitude! }));
 
   const otherCities = allCities.filter(c => toSlug(c.city) !== slug).slice(0, 20);
   const campaignUrl = `/marketplace?q=${encodeURIComponent(cityName)}`;
@@ -559,9 +564,9 @@ export default async function CityPage({ params }: { params: Promise<{ city: str
                       <div className="city-board-foot" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                         <div>
                           <div style={{ color: '#0F172A', fontWeight: 700, fontSize: '0.9375rem', lineHeight: 1 }}>
-                            {board.guide ? guideText(board.guide) : 'Price on request'}
+                            {board.asking_rate ? `₦${Math.round(board.asking_rate).toLocaleString('en-NG')}` : board.guide ? guideText(board.guide) : 'Price on request'}
                           </div>
-                          {!!board.guide && <div style={{ color: '#94A3B8', fontSize: '0.6875rem', marginTop: 3 }}>per month · guide</div>}
+                          {(!!board.asking_rate || !!board.guide) && <div style={{ color: '#64748B', fontSize: '0.6875rem', marginTop: 3 }}>{board.asking_rate ? 'per month' : 'per month · guide'}</div>}
                         </div>
                         <span className="city-board-go" style={{ background: '#EFF6FF', color: '#1D4ED8', padding: '6px 12px', borderRadius: 7, fontSize: '0.75rem', fontWeight: 600, flexShrink: 0 }}>
                           View board →

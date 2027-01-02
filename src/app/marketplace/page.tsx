@@ -3,7 +3,8 @@
 /**
  * The public marketplace: every board (except archived ones) as a grid or on
  * a map, with search and filters. Buyers open a board and send a request.
- * Prices show as "Price on request" while SHOW_PRICES is off (src/lib/mvp.ts).
+ * While SHOW_PRICES is off (src/lib/mvp.ts), a price shows only where the owner
+ * said buyers may see it (src/lib/price-choice.ts); the rest say "Price on request".
  */
 
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
@@ -21,6 +22,7 @@ import { computeTrustBadge, TrustBadgePill, type TrustBadge, type ActiveListingR
 import { VerificationBadge, dimensionsText, illuminationText, locationText, verificationOf, UNKNOWN } from '@/lib/board-verification';
 import { FORMAT_GROUPS, formatGroup } from '@/lib/board-formats';
 import { MVP_MODE, SHOW_AVAILABILITY, SHOW_PRICES } from '@/lib/mvp';
+import { fetchPublicPrices, PUBLIC_PRICE_NOTE } from '@/lib/price-choice';
 import { boardPath } from '@/lib/public-links';
 import { displayName } from '@/lib/display-name';
 import WhatsAppButton from '@/components/WhatsAppButton';
@@ -61,7 +63,7 @@ type Board = {
 /** The price an agency actually pays: the agent's sell price when the
  * board has an active listing, otherwise the owner's own asking rate. */
 function effectiveRate(board: Board): number | null {
-  if (!SHOW_PRICES) return null;
+  if (!SHOW_PRICES) return board.asking_rate || null; // only set when the owner agreed
   return board.activeListing ? board.activeListing.sell_price : (board.asking_rate || null);
 }
 
@@ -136,10 +138,9 @@ function freshText(board: Board): string | null {
   return `Confirmed free · ${sinceText(board.availability_checked_at)}`;
 }
 
+/** In full, never rounded: ₦1,250,000 must not read as ₦1.3M. */
 function formatNaira(n: number) {
-  if (n >= 1_000_000) return `₦${(n / 1_000_000).toFixed(1)}M`;
-  if (n >= 1_000)    return `₦${(n / 1_000).toFixed(0)}K`;
-  return `₦${n.toLocaleString()}`;
+  return `₦${Math.round(n).toLocaleString('en-NG')}`;
 }
 
 function BoardMockup({ format, illuminated, status }: { format: string; illuminated: boolean; status: string }) {
@@ -472,8 +473,12 @@ function MarketplaceContent() {
         return { ...b, activeListing: { id: l.id, sell_price: l.sell_price, badge } };
       });
 
-      // Prices off: no rates or guide ranges reach the page at all.
-      setBoards(SHOW_PRICES ? await attachGuidePrices(await attachVisibleRates(withBadges)) : withBadges.map(b => ({ ...b, asking_rate: null, guide: null })));
+      // Prices off: only the prices owners agreed to show reach the page.
+      if (SHOW_PRICES) setBoards(await attachGuidePrices(await attachVisibleRates(withBadges)));
+      else {
+        const prices = await fetchPublicPrices(withBadges.map(b => b.id));
+        setBoards(withBadges.map(b => ({ ...b, asking_rate: prices[b.id] ?? null, guide: null })));
+      }
       setLoading(false);
     }
     load();
@@ -957,7 +962,7 @@ function MarketplaceContent() {
                     </div>
                     <div className="bc-foot">
                       <div>
-                        <p className={`bc-price${priced ? '' : ' none'}`} title={!priced || effectiveRate(board) ? undefined : GUIDE_NOTE}>
+                        <p className={`bc-price${priced ? '' : ' none'}`} title={!priced ? undefined : effectiveRate(board) ? PUBLIC_PRICE_NOTE : GUIDE_NOTE}>
                           {priced ? <>{rateText(board)}<small> /mo</small></> : 'Price on request'}
                         </p>
                         {priced && !effectiveRate(board) && <p className="bc-price-sub">Guide price</p>}

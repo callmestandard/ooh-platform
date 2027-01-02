@@ -5,6 +5,8 @@
 type Props = {
   name: string; place: string; format: string; photo: string | null;
   width: number; height: number; lit: boolean;
+  /** What buyers see as the price. */
+  price: string;
   checks: { label: string; done: boolean }[];
 };
 
@@ -32,7 +34,7 @@ export function BoardScale({ width, height }: { width: number; height: number })
   );
 }
 
-export default function ListingPreview({ name, place, format, photo, width, height, lit, checks }: Props) {
+export default function ListingPreview({ name, place, format, photo, width, height, lit, price, checks }: Props) {
   const spec = [format, width > 0 && height > 0 ? `${width}m × ${height}m` : null, lit ? 'Lit' : null].filter(Boolean).join(', ');
   return (
     <aside className="lp" aria-label="Preview of your listing" data-listing-preview>
@@ -47,6 +49,7 @@ export default function ListingPreview({ name, place, format, photo, width, heig
           <b className={name ? '' : 'todo'}>{name || 'Board name'}</b>
           <span className={place ? '' : 'todo'}>{place || 'Area, city'}</span>
           <span>{spec}</span>
+          <span className="lp-price" data-preview-price>{price}</span>
         </div>
       </div>
       <ul className="lp-checks">
@@ -67,6 +70,7 @@ export default function ListingPreview({ name, place, format, photo, width, heig
         .lp-body { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 3px; font-size: 0.8125rem; color: #526175; overflow-wrap: anywhere; }
         .lp-body b { font-size: 0.9375rem; color: #0F172A; line-height: 1.3; }
         .lp-body .todo { color: #7C8DA1; font-weight: 500; }
+        .lp-price { margin-top: 5px; color: #0F172A; font-weight: 700; }
         .lp-checks { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 8px; font-size: 0.8125rem; color: #526175; }
         .lp-checks li { display: flex; align-items: center; gap: 8px; } .lp-checks .done { color: #0F172A; }
         .lp-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

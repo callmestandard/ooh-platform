@@ -24,6 +24,7 @@ import ShortlistTray from '@/components/shortlist/ShortlistTray';
 import Board3DMap from '@/components/map/Board3DMapLoader';
 import type { NearbyBoard } from '@/components/map/Board3DMap';
 import { SHOW_AVAILABILITY, SHOW_PRICES } from '@/lib/mvp';
+import { fetchPublicPrices, PUBLIC_PRICE_NOTE } from '@/lib/price-choice';
 import { BOARD_PUBLIC_COLUMNS } from '@/lib/board-private';
 
 type Board = {
@@ -57,10 +58,9 @@ const FORMAT_LABELS: Record<string, string> = {
   bridge_panel: 'Bridge panel', wall_drape: 'Wall drape', digital: 'LED / digital', led: 'LED screen',
 };
 
+/** In full, never rounded: ₦1,250,000 must not read as ₦1.3M. */
 function formatNaira(n: number) {
-  if (n >= 1_000_000) return '₦' + (n / 1_000_000).toFixed(1).replace(/\.0$/, '') + 'M';
-  if (n >= 1_000) return '₦' + (n / 1_000).toFixed(0) + 'K';
-  return '₦' + n.toLocaleString('en-NG');
+  return `₦${Math.round(n).toLocaleString('en-NG')}`;
 }
 
 const Icon = ({ d, size = 16, color = 'currentColor' }: { d: string; size?: number; color?: string }) => (
@@ -93,7 +93,7 @@ export default function PublicBoardPage() {
       supabase.from('listings').select('sell_price, agent_id, board_authorizations(owner_verified)').eq('board_id', id).eq('status', 'active').maybeSingle(),
     ]).then(async ([{ data }, { data: listing }]) => {
       const [b, guides] = data && !SHOW_PRICES
-        ? [{ ...(data as Board), asking_rate: null }, {} as Record<string, GuidePrice>]
+        ? [{ ...(data as Board), asking_rate: (await fetchPublicPrices([(data as Board).id]))[(data as Board).id] ?? null }, {} as Record<string, GuidePrice>]
         : data
         ? await Promise.all([attachVisibleRates([data as Board]).then(r => r[0]), fetchGuidePrices([(data as Board).id])])
         : [null, {} as Record<string, GuidePrice>];
@@ -123,7 +123,7 @@ export default function PublicBoardPage() {
     });
   }, [id]);
 
-  const effectiveRate = !SHOW_PRICES ? 0 : activeListing ? activeListing.sell_price : (board?.asking_rate ?? 0);
+  const effectiveRate = !SHOW_PRICES ? (board?.asking_rate ?? 0) : activeListing ? activeListing.sell_price : (board?.asking_rate ?? 0);
   const openRequest = () => window.dispatchEvent(new Event(OPEN_REQUEST_EVENT));
 
   function shareBoard() {
@@ -193,9 +193,9 @@ export default function PublicBoardPage() {
           : guide ? <>{guideText(guide)}<span style={{ fontSize: '0.9375rem', fontWeight: 500, color: '#64748B' }}> / month</span></>
           : 'On request'}
       </p>
-      {!effectiveRate && <p style={{ margin: '4px 0 0', fontSize: '0.8125rem', color: '#64748B' }}>
-        {guide ? 'From the owner’s rate card. Your quote confirms the final price.' : <>Send a request and we send you a quotation for your dates.</>}
-      </p>}
+      <p style={{ margin: '4px 0 0', fontSize: '0.8125rem', color: '#64748B' }}>
+        {effectiveRate ? PUBLIC_PRICE_NOTE : guide ? 'From the owner’s rate card. Your quote confirms the final price.' : <>Send a request and we send you a quotation for your dates.</>}
+      </p>
       {fresh && <p data-fresh style={{ margin: '10px 0 0', display: 'flex', alignItems: 'center', gap: 7, fontSize: '0.8125rem', fontWeight: 600, color: '#047857' }}>
         <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#10B981', flexShrink: 0 }} />{fresh}
       </p>}

@@ -11,6 +11,8 @@ import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { useDashboardRole } from '@/components/layout/DashboardLayout';
 import { authedFetch } from '@/lib/api';
+import PriceChoiceField from '@/components/owner/PriceChoice';
+import { loadPriceChoices, saveOwnerPriceChoice, type PriceChoice } from '@/lib/price-choice';
 import { ownerLinkMessage, ownerLinkUrl, sinceText, waNumber, CHECK_EVERY_DAYS } from '@/lib/owner-links';
 
 type OwnerStatus = 'unreviewed' | 'approved' | 'rejected' | 'suspended';
@@ -248,6 +250,7 @@ function OwnerDetail({ o, all, onChanged, onGone }: { o: Owner; all: Owner[]; on
       </div>
       {tab === 'details' && (
         <>
+          <PriceSetting o={o} />
           <LinkPanel o={o} onChanged={onChanged} />
           <Contacts o={o} onChanged={onChanged} />
           <CompanyForm o={o} onChanged={onChanged} />
@@ -286,6 +289,37 @@ function StatusControl({ o, onChanged }: { o: Owner; onChanged: () => Promise<vo
       </label>
       {o.status_note && <em title={o.status_note}>{o.status_note}</em>}
       {err && <p className="mo-err">{err}</p>}
+    </div>
+  );
+}
+
+/** What the owner told us about showing their prices (071). Not asked = hidden. */
+function PriceSetting({ o }: { o: Owner }) {
+  const [value, setValue] = useState<PriceChoice | undefined>(undefined);
+  const [missing, setMissing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    loadPriceChoices().then(c => { if (c) setValue(c[o.owner_key] ?? null); else setMissing(true); });
+  }, [o.owner_key]);
+  async function change(v: PriceChoice) {
+    if (v && !window.confirm(`Show ${o.name}'s prices to buyers on all ${o.boards} of their boards? Only do this if they said yes.`)) return;
+    setBusy(true); setErr(null); setNote(null);
+    const e = await saveOwnerPriceChoice(o.owner_key, v);
+    setBusy(false);
+    if (e) { setErr(e); return; }
+    setValue(v);
+    setNote(v ? 'Saved. Buyers can now see their prices.' : 'Saved. Their prices are hidden.');
+  }
+  return (
+    <div className="mo-block" data-price-setting>
+      <h3>Prices</h3>
+      {missing ? <p className="mo-hint">Run migration 071 in Supabase to switch this on. Prices stay hidden until then.</p> : (
+        <PriceChoiceField admin legend="Can buyers see this owner’s prices?" hint="Ask the owner first. Prices printed on photos are separate: swap those photos if they say no." value={value} onChange={change} disabled={busy || value === undefined} />
+      )}
+      {note && <p className="mo-ok" role="status">{note}</p>}
+      {err && <p className="mo-err" role="alert">{err}</p>}
     </div>
   );
 }
@@ -614,7 +648,7 @@ const EVENT_TEXT: Record<string, string> = {
   link_created: 'Link made', link_replaced: 'New link made (old one stopped)', link_revoked: 'Link turned off', link_expiry: 'Link expiry changed',
   opened: 'Opened their link', availability: 'Confirmed a board', replied: 'Answered a buyer request', reply_sent: 'Answer sent to buyer',
   reply_dismissed: 'Answer dismissed', correction: 'Sent a correction', correction_applied: 'Correction applied', correction_dismissed: 'Correction dismissed',
-  location_report: 'Reported a wrong location', rate: 'Sent a current rate', reminder_sent: 'Reminder emailed', reminder_failed: 'Reminder failed', status: 'Status changed',
+  location_report: 'Reported a wrong location', rate: 'Sent a current rate', reminder_sent: 'Reminder emailed', reminder_failed: 'Reminder failed', status: 'Status changed', price_choice: 'Prices to buyers',
 };
 const OWNER_DID = new Set(['opened', 'availability', 'replied', 'correction', 'location_report', 'rate']);
 
@@ -633,6 +667,7 @@ function History({ o }: { o: Owner }) {
     if (x.event === 'availability') return [d.status, d.available_from ? `free from ${fmtDate(String(d.available_from))}` : null].filter(Boolean).join(', ');
     if (x.event === 'replied') return d.available === false ? 'not available' : d.available ? 'available' : '';
     if (x.event === 'status') return d.merged ? `merged in “${d.merged}”` : [d.status, d.note].filter(Boolean).join(': ');
+    if (x.event === 'price_choice') return `${d.show === true ? 'yes, show them' : d.show === false ? 'no, keep private' : 'not asked'}${d.by === 'admin' ? ' (saved by our team)' : ''}`;
     if (x.event === 'reminder_failed') return String(d.error ?? '');
     if (x.event === 'location_report') return String(d.note ?? '');
     return '';

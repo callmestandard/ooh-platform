@@ -22,6 +22,7 @@ import { track } from '@/lib/track';
 import SiteHeader from '@/components/public/SiteHeader';
 import type { MapBoard } from '../marketplace/MarketplaceMap';
 import { SHOW_PRICES } from '@/lib/mvp';
+import { fetchPublicPrices } from '@/lib/price-choice';
 
 const MarketplaceMap = dynamic(() => import('../marketplace/MarketplaceMap'), {
   ssr: false,
@@ -35,6 +36,8 @@ type SBoard = {
   format: string | null; width: number | null; height: number | null; illuminated: boolean | null;
   photo_urls: string[] | null; verification_status: string | null; latitude: number | null; longitude: number | null;
   guide: GuidePrice | null;
+  /** The owner's monthly price, when they agreed to show it. */
+  price: number | null;
 };
 
 type Viewer =
@@ -47,6 +50,8 @@ type Viewer =
 const noop = () => () => {};
 const today = () => new Date().toISOString().slice(0, 10);
 const place = (b: SBoard) => [b.area, b.city].filter(Boolean).join(', ') || b.address || '—';
+
+const naira = (n: number) => `₦${Math.round(n).toLocaleString('en-NG')}`;
 
 export default function ShortlistPage() {
   const ids = useShortlist();
@@ -69,8 +74,9 @@ export default function ShortlistPage() {
       const { data } = await supabase.from('boards')
         .select('id, name, address, area, city, state, format, width, height, illuminated, photo_urls, verification_status, latitude, longitude')
         .in('id', want);
-      const base = (data ?? []) as Omit<SBoard, 'guide'>[];
-      const rows = SHOW_PRICES ? await attachGuidePrices(base) : base.map(b => ({ ...b, guide: null }));
+      const base = (data ?? []) as Omit<SBoard, 'guide' | 'price'>[];
+      const prices = SHOW_PRICES ? {} as Record<string, number> : await fetchPublicPrices(want);
+      const rows: SBoard[] = (SHOW_PRICES ? await attachGuidePrices(base) : base.map(b => ({ ...b, guide: null }))).map(b => ({ ...b, price: prices[b.id] ?? null }));
       if (cancelled) return;
       setById(prev => {
         const next = { ...prev };
@@ -102,8 +108,8 @@ export default function ShortlistPage() {
   const boards = ids.map(id => byId[id]).filter((b): b is SBoard => !!b);
   const gone = ids.filter(id => byId[id] === null);
   const chosen = boards.filter(b => !excluded.has(b.id));
-  const priced = chosen.filter(b => b.guide);
-  const total = priced.reduce((t, b) => ({ low: t.low + b.guide!.low, high: t.high + b.guide!.high }), { low: 0, high: 0 });
+  const priced = chosen.filter(b => b.price || b.guide);
+  const total = priced.reduce((t, b) => ({ low: t.low + (b.price ?? b.guide!.low), high: t.high + (b.price ?? b.guide!.high) }), { low: 0, high: 0 });
   const cities = [...new Set(chosen.map(b => b.city).filter(Boolean))] as string[];
 
   const mapBoards: MapBoard[] = boards
@@ -111,7 +117,7 @@ export default function ShortlistPage() {
     .map(b => ({
       id: b.id, name: b.name, area: b.area, city: b.city ?? '', format: boardFormatLabel(b.format), photo_urls: b.photo_urls,
       verification_status: b.verification_status, latitude: b.latitude!, longitude: b.longitude!,
-      rate: b.guide ? guideText(b.guide) : 'Request quote', perMonth: !!b.guide, guide: !!b.guide,
+      rate: b.price ? naira(b.price) : b.guide ? guideText(b.guide) : 'Request quote', perMonth: !!(b.price || b.guide), guide: !b.price && !!b.guide,
     }));
 
   function toggleChosen(id: string) {
@@ -140,7 +146,7 @@ export default function ShortlistPage() {
               <p className="sl-sub">
                 {cities.length > 0 && <>{cities.slice(0, 3).join(', ')}{cities.length > 3 ? ` +${cities.length - 3}` : ''} · </>}
                 {priced.length > 0
-                  ? <>Guide total <strong>{compactNaira(total.low)}–{compactNaira(total.high).replace('₦', '')}</strong> per month{priced.length < chosen.length ? ` for ${priced.length} of ${chosen.length} boards` : ''}</>
+                  ? <>{total.low === total.high ? 'Total' : 'Guide total'} <strong>{total.low === total.high ? naira(total.low) : `${compactNaira(total.low)}–${compactNaira(total.high).replace('₦', '')}`}</strong> per month{priced.length < chosen.length ? ` for ${priced.length} of ${chosen.length} boards` : ''}</>
                   : 'Owners confirm prices when you request'}
               </p>
             )}
@@ -219,7 +225,9 @@ export default function ShortlistPage() {
                         <div style={{ marginTop: 6 }}><VerificationBadge status={b.verification_status} small /></div>
                       </div>
                       <div className="sl-price">
-                        {b.guide
+                        {b.price
+                          ? <><strong>{naira(b.price)}</strong><span>per month</span></>
+                          : b.guide
                           ? <><strong>{guideText(b.guide)}</strong><span>per month · guide</span></>
                           : <><strong className="is-quote">Request quote</strong><span>owner confirms</span></>}
                       </div>
@@ -230,7 +238,7 @@ export default function ShortlistPage() {
                   );
                 })}
               </ul>
-              <p className="sl-fine">{GUIDE_NOTE}</p>
+              <p className="sl-fine">{priced.some(b => b.price) ? 'Prices are from the owners. Your quotation confirms the final price for your dates.' : GUIDE_NOTE}</p>
             </section>
 
             <aside className="sl-side sl-noprint">

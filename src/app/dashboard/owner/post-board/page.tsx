@@ -7,7 +7,7 @@
  */
 
 import OwnerApprovalNotice from '@/components/owner/OwnerApprovalNotice';
-import { useState, useRef, useCallback, useEffect } from 'react';
+import { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { RoleGuard } from '@/components/layout/RoleGuard';
@@ -20,6 +20,8 @@ import LocationSearch from './LocationSearch';
 import ListingPreview, { BoardScale } from './ListingPreview';
 import SavedContacts from '@/components/admin/SavedContacts';
 import { ownerContactKey } from '@/lib/owner-contacts';
+import PriceChoiceField from '@/components/owner/PriceChoice';
+import { loadMyPriceChoice, loadPriceChoices, saveMyPriceChoice, saveOwnerPriceChoice, type PriceChoice } from '@/lib/price-choice';
 import OwnerPicker, { type OwnerAccount, type OwnerChoice } from '@/components/admin/OwnerPicker';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -181,6 +183,9 @@ function formatNaira(n: number) {
   return '₦' + n.toLocaleString('en-NG');
 }
 
+/** The owner's own price in full (formatNaira rounds ₦1,250,000 to ₦1.3M). */
+const fullNaira = (n: number) => '₦' + Math.round(n).toLocaleString('en-NG');
+
 // ── Sub-components ─────────────────────────────────────────────────────────────
 
 function StepIndicator({ step }: { step: Step }) {
@@ -284,7 +289,8 @@ function PostBoardContent() {
   // Admins use this same form to add a board for an owner, or as unclaimed.
   const adminMode = useDashboardRole() === 'admin';
   const [owners, setOwners] = useState<OwnerAccount[]>([]);
-  const [knownOwnerNames, setKnownOwnerNames] = useState<string[]>([]);
+  const [knownOwners, setKnownOwners] = useState<{ name: string; owner_key: string }[]>([]);
+  const knownOwnerNames = useMemo(() => knownOwners.map(o => o.name), [knownOwners]);
   const [adminOwner, setAdminOwner] = useState<OwnerChoice>({ ownerId: null, ownerName: '' });
   const [adminSource, setAdminSource] = useState('');
   const [adminVerification, setAdminVerification] = useState<'pending' | 'verified'>('pending');
@@ -334,16 +340,31 @@ function PostBoardContent() {
 
   const [error, setError] = useState('');
 
+  // "Do you want buyers to see your price?" One answer covers all the owner's
+  // boards (071). null while loading or if the setting isn't available: then
+  // nothing is asked and prices stay hidden.
+  const [myChoice, setMyChoice] = useState<{ show: PriceChoice; canChange: boolean } | null>(null);
+  const [ownerChoices, setOwnerChoices] = useState<Record<string, boolean> | null>(null);
+  const [priceAnswer, setPriceAnswer] = useState<PriceChoice | undefined>(undefined); // undefined = not touched
+  const [priceWarning, setPriceWarning] = useState('');
+  const typedOwner = adminOwner.ownerName.trim().toLowerCase();
+  const adminOwnerKey = adminOwner.ownerId ?? knownOwners.find(o => o.name.trim().toLowerCase() === typedOwner)?.owner_key ?? null;
+  const savedChoice: PriceChoice = adminMode ? (adminOwnerKey ? ownerChoices?.[adminOwnerKey] ?? null : null) : myChoice?.show ?? null;
+  const showPrices: PriceChoice = priceAnswer === undefined ? savedChoice : priceAnswer;
+  const askPrice = adminMode ? !!ownerChoices && !!(adminOwner.ownerId || typedOwner) : !!myChoice?.canChange;
+
   // Pre-fill the sales contact from the owner's registered profile — still
   // editable per board in case a specific listing needs a different contact.
   useEffect(() => {
     if (adminMode) {
-      supabase.rpc('admin_media_owners').then(({ data, error }) => { if (!error) setKnownOwnerNames(((data ?? []) as { name: string }[]).map(o => o.name)); });
+      supabase.rpc('admin_media_owners').then(({ data, error }) => { if (!error) setKnownOwners((data ?? []) as { name: string; owner_key: string }[]); });
+      loadPriceChoices().then(setOwnerChoices);
       supabase.from('profiles').select('id, full_name, company_name, email').eq('role', 'owner').order('company_name')
         .then(({ data }) => setOwners(((data as { id: string; full_name: string | null; company_name: string | null; email: string | null }[]) || [])
           .map(o => ({ id: o.id, label: o.company_name || o.full_name || o.email || o.id, email: o.email }))));
       return;
     }
+    loadMyPriceChoice().then(setMyChoice);
     supabase.auth.getUser().then(async ({ data: { user } }) => {
       if (!user) return;
       const { data } = await supabase.from('profiles').select('sales_contact_name, phone, full_name').eq('id', user.id).single();
@@ -477,9 +498,20 @@ function PostBoardContent() {
     if (adminMode ? (askingRate && (isNaN(Number(askingRate)) || Number(askingRate) <= 0)) : (!askingRate || isNaN(Number(askingRate)))) {
       setError('Please enter a valid monthly rate'); return;
     }
+    if (!adminMode && askPrice && showPrices === null) { setError('Choose whether buyers can see your price'); return; }
     if (photos.some(p => p.uploading)) { setError('Wait for the photos to finish uploading'); return; }
 
     setSubmitting(true);
+    setPriceWarning('');
+
+    // Save the answer before the board goes live, so a "no" never shows a price first.
+    const answerChanged = askPrice && showPrices !== savedChoice;
+    if (answerChanged && (!adminMode || adminOwnerKey)) {
+      const err = adminMode ? await saveOwnerPriceChoice(adminOwnerKey!, showPrices) : await saveMyPriceChoice(showPrices === true);
+      if (err) { setSubmitting(false); setError(`Your price answer was not saved, so the board was not added: ${err}`); return; }
+      if (adminMode) setOwnerChoices(await loadPriceChoices());
+      else setMyChoice(c => c && { ...c, show: showPrices });
+    }
 
     if (adminMode) {
       const res = await authedFetch('/api/import-boards', {
@@ -499,8 +531,18 @@ function PostBoardContent() {
         }),
       });
       const result = await res.json().catch(() => ({}));
+      if (!res.ok || !result.inserted) { setSubmitting(false); setError(result.error || 'Could not save the board'); return; }
+      // A brand-new owner has a record only once their first board is saved.
+      if (answerChanged && !adminOwnerKey) {
+        const { data: key } = result.ids?.[0] ? await supabase.rpc('board_owner_key', { p_board_id: result.ids[0] }) : { data: null };
+        const err = key ? await saveOwnerPriceChoice(key as string, showPrices) : 'owner record not found';
+        if (err) setPriceWarning(`The price answer was not saved (${err}). Prices stay hidden; set it on the Media owners page.`);
+        const [{ data: fresh }, choices] = await Promise.all([supabase.rpc('admin_media_owners'), loadPriceChoices()]);
+        if (fresh) setKnownOwners(fresh as { name: string; owner_key: string }[]);
+        setOwnerChoices(choices);
+      }
+      setPriceAnswer(undefined);
       setSubmitting(false);
-      if (!res.ok || !result.inserted) { setError(result.error || 'Could not save the board'); return; }
       setDone(result.ids?.[0] ?? 'added');
       return;
     }
@@ -561,7 +603,7 @@ function PostBoardContent() {
       recipientRole: 'agency',
       type: 'new_booking',
       title: `New board listed in ${city}`,
-      body: `${boardName.trim()} — ${FORMAT_OPTIONS.find(f => f.value === format)?.label} · ${formatNaira(parseFloat(askingRate))}/month asking rate`,
+      body: `${boardName.trim()} — ${FORMAT_OPTIONS.find(f => f.value === format)?.label}${showPrices === true ? ` · ${fullNaira(parseFloat(askingRate))}/month` : ''}`,
       link: MVP_MODE ? `/boards/${data.id}` : '/dashboard/agency/marketplace',
     });
 
@@ -590,6 +632,7 @@ function PostBoardContent() {
           <strong style={{ color: '#0F172A' }}>{boardName}</strong> is live in the marketplace ({ownerLabel}
           {adminVerification === 'verified' ? ', verified by our team' : ', pending verification'}).
         </p>
+        {priceWarning && <p role="alert" style={{ fontSize: '0.875rem', color: '#92400E', background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: 10, padding: '10px 14px', margin: '0 0 24px' }}>{priceWarning}</p>}
         <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
           {done !== 'added' && (
             <a href={`/boards/${done}`} target="_blank" rel="noopener noreferrer"
@@ -632,7 +675,7 @@ function PostBoardContent() {
           <p style={{ fontSize: '0.75rem', fontWeight: 700, color: '#374151', margin: '0 0 10px', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Share your listing</p>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <a
-              href={`https://wa.me/?text=${encodeURIComponent(`Hi! I just listed my ${FORMAT_OPTIONS.find(f => f.value === format)?.label} in ${city} on OOH Platform. ${boardName} — asking ${formatNaira(parseFloat(askingRate || '0'))}/month. View it here: ${typeof window !== 'undefined' ? window.location.origin : ''}/marketplace`)}`}
+              href={`https://wa.me/?text=${encodeURIComponent(`Hi! I just listed my ${FORMAT_OPTIONS.find(f => f.value === format)?.label} in ${city} on OOH Platform. ${boardName}${showPrices === true ? `, ${fullNaira(parseFloat(askingRate || '0'))}/month` : ''}. View it here: ${typeof window !== 'undefined' ? window.location.origin : ''}/marketplace`)}`}
               target="_blank"
               rel="noopener noreferrer"
               style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '10px 16px', borderRadius: 9, background: '#25D366', color: '#fff', textDecoration: 'none', fontSize: '0.875rem', fontWeight: 700, fontFamily: 'inherit' }}
@@ -741,7 +784,7 @@ function PostBoardContent() {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
               <div style={{ gridColumn: '1 / -1' }}>
                 <FieldLabel>Owner</FieldLabel>
-                <OwnerPicker owners={owners} knownNames={knownOwnerNames} value={adminOwner} onChange={setAdminOwner} />
+                <OwnerPicker owners={owners} knownNames={knownOwnerNames} value={adminOwner} onChange={v => { setAdminOwner(v); setPriceAnswer(undefined); }} />
                 <p style={{ fontSize: '0.6875rem', color: '#94A3B8', margin: '4px 0 0' }}>
                   Pick their account if they have one; otherwise type their name and it’s kept for our team only
                 </p>
@@ -1067,7 +1110,7 @@ function PostBoardContent() {
             <form onSubmit={handleSubmit} className="step-enter">
               <div style={{ marginBottom: '1.5rem' }}>
                 <h2 style={{ fontSize: '1.0625rem', fontWeight: 700, color: '#0F172A', margin: '0 0 4px' }}>Set your asking price</h2>
-                <p style={{ fontSize: '0.8125rem', color: '#94A3B8', margin: 0 }}>Buyers see “Price on request”. Our team uses your rate when one asks.</p>
+                <p style={{ fontSize: '0.8125rem', color: '#94A3B8', margin: 0 }}>{adminMode ? 'Our team uses this rate when a buyer asks. Buyers see it only if the owner agreed.' : 'Our team uses your rate when a buyer asks. You choose below whether buyers see it.'}</p>
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
@@ -1157,6 +1200,16 @@ function PostBoardContent() {
                   </div>
                 </div>
 
+                {askPrice && (
+                  <PriceChoiceField
+                    admin={adminMode}
+                    legend={adminMode ? 'Does the owner want buyers to see their price?' : 'Do you want buyers to see your price?'}
+                    hint={adminMode ? 'One answer covers all of this owner’s boards.' : 'One answer covers all your boards. You can change it any time on My boards.'}
+                    value={!adminMode && showPrices === null ? undefined : showPrices}
+                    onChange={setPriceAnswer}
+                  />
+                )}
+
                 {/* Brand on the board now (admin only, optional) */}
                 {adminMode && (
                   <div data-current-brand style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
@@ -1211,9 +1264,9 @@ function PostBoardContent() {
                     <div style={{ display: 'flex', alignItems: 'baseline', gap: 4 }}>
                       {askingRate ? (<>
                         <span style={{ fontSize: '1.375rem', fontWeight: 800, color: '#1B4F8A', fontFamily: 'monospace' }}>
-                          {formatNaira(parseFloat(askingRate) || 0)}
+                          {fullNaira(parseFloat(askingRate) || 0)}
                         </span>
-                        <span style={{ fontSize: '0.8125rem', color: '#94A3B8' }}>/month asking</span>
+                        <span style={{ fontSize: '0.8125rem', color: '#64748B' }}>/month{showPrices === true ? '' : ', private: buyers see “Price on request”'}</span>
                       </>) : (
                         <span style={{ fontSize: '0.9375rem', fontWeight: 700, color: '#64748B' }}>Request quote</span>
                       )}
@@ -1298,6 +1351,7 @@ function PostBoardContent() {
           format={FORMAT_OPTIONS.find(f => f.value === format)?.label ?? ''}
           photo={photos[0]?.preview ?? null}
           width={parseFloat(width)} height={parseFloat(height)} lit={illuminated}
+          price={showPrices === true && parseFloat(askingRate) > 0 ? `${fullNaira(parseFloat(askingRate))} a month` : 'Price on request'}
           checks={[
             { label: 'Pinned on the map', done: !!latitude && !!longitude },
             { label: 'Area, so buyers can filter to it', done: !!area.trim() },
