@@ -127,6 +127,8 @@ export default function MarketplaceMap({
 }: Props) {
   // Prices off: each pin is a little billboard with the board's own photo.
   const photoMode = !verificationColors && !SHOW_PRICES;
+  // Small maps inside a page: the pin keeps showing the photo and the card above it stays short enough to fit.
+  const compact = photoMode && !explorer;
 
   // ── Select an area: a circle around a spot, or a strip along a road ──
   const [drawing, setDrawing] = useState(false);
@@ -229,11 +231,11 @@ export default function MarketplaceMap({
     if (!b) return;
     const p = map.project([b.longitude, b.latitude]);
     const { clientWidth: w, clientHeight: h } = map.getContainer();
-    const CARD_H = 420, HALF_W = 150, EDGE = 14;
+    const CARD_H = compact ? 245 : 420, HALF_W = 150, EDGE = 14;
     const dx = p.x < HALF_W + EDGE ? p.x - HALF_W - EDGE : p.x > w - HALF_W - EDGE ? p.x - (w - HALF_W - EDGE) : 0;
     const dy = p.y < CARD_H ? p.y - CARD_H : p.y > h - 40 ? p.y - (h - 40) : 0;
     if (dx || dy) map.panBy([dx, dy], { duration: 300 });
-  }, [selId, preview, boards]);
+  }, [selId, preview, boards, compact]);
 
   // A side panel opened: keep its board in view beside it; closed: undo the inset.
   const focusId = focus?.id ?? null, focusPad = focus?.padRight ?? 0;
@@ -349,16 +351,16 @@ export default function MarketplaceMap({
           clusterRadius={photoMode ? 62 : undefined}
         />
         {photoMode && (
-          <PhotoPins sourceId="marketplace-boards" pins={photoPins} activeIds={activeIds} hideId={open?.id} passThrough={drawing} onPinClick={pickPin} onPinHover={onHover} />
+          <PhotoPins sourceId="marketplace-boards" pins={photoPins} activeIds={activeIds} hideId={compact ? null : open?.id} passThrough={drawing} onPinClick={pickPin} onPinHover={onHover} />
         )}
 
         {open && (
-          <Popup longitude={open.longitude} latitude={open.latitude} anchor="bottom" offset={18} closeButton={false} closeOnClick={false} onClose={() => select(null)} maxWidth="280px" className="ooh-map-card">
+          <Popup longitude={open.longitude} latitude={open.latitude} anchor="bottom" offset={compact ? 80 : 18} closeButton={false} closeOnClick={false} onClose={() => select(null)} maxWidth="280px" className="ooh-map-card">
             <div data-map-card style={{ fontFamily: "'Inter', -apple-system, sans-serif", width: 256, borderRadius: 14, overflow: 'hidden', background: '#fff' }}>
-              <PhotoStepper key={open.id} photos={(open.photo_urls ?? []).filter(Boolean)} alt={open.name} height={140} />
+              {!compact && <PhotoStepper key={open.id} photos={(open.photo_urls ?? []).filter(Boolean)} alt={open.name} height={140} />}
               <div style={{ padding: '11px 13px 12px' }}>
                 <button type="button" onClick={() => onOpen(open.id)} style={{ all: 'unset', display: 'block', width: '100%', cursor: 'pointer' }} aria-label={`Open ${open.name}`}>
-                  <p style={{ fontSize: '0.875rem', fontWeight: 700, color: '#0F172A', margin: '0 0 2px', lineHeight: 1.3, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{open.name}</p>
+                  <p style={{ fontSize: '0.875rem', fontWeight: 700, color: '#0F172A', margin: '0 0 2px', paddingRight: compact ? 30 : 0, lineHeight: 1.3, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{open.name}</p>
                   <p style={{ fontSize: '0.75rem', color: '#64748B', margin: '0 0 8px' }}>{[open.area, open.city].filter(Boolean).join(', ')} · {[open.size, boardFormatLabel(open.format)].filter(Boolean).join(' · ')}</p>
                   {(() => {
                     const sm = intelSummary(intel?.get(open.id));
@@ -377,7 +379,7 @@ export default function MarketplaceMap({
                         <p style={{ fontSize: '0.9375rem', fontWeight: 800, color: '#0F172A', margin: 0, letterSpacing: '-0.02em', whiteSpace: 'nowrap' }}>
                           {open.rate}<span style={{ fontSize: '0.6875rem', fontWeight: 500, color: '#94A3B8' }}> /mo</span>
                         </p>
-                      ) : (
+                      ) : compact ? null : (
                         <p style={{ fontSize: '0.8125rem', fontWeight: 600, color: '#64748B', margin: 0 }}>Price on request</p>
                       )}
                       {open.guide && <p style={{ fontSize: '0.6875rem', color: '#94A3B8', margin: '1px 0 0' }}>Guide price</p>}

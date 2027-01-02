@@ -66,28 +66,28 @@ export default function PhotoPins({ sourceId, pins, activeIds, hideId, passThrou
             // Southern boards stand in front of northern ones, like a real street.
             style={{ zIndex: on ? 1000 : Math.round((90 - p.lat) * 5), pointerEvents: passThrough ? 'none' : undefined }}
             onClick={e => { e.originalEvent.stopPropagation(); onPinClick(p.id); }}>
-            <button type="button" className={`pp${on ? ' on' : ''}${p.digital ? ' led' : ''}`} aria-label={p.name} aria-pressed={on} data-photo-pin={p.id}
+            <button type="button" className={`bpin${on ? ' on' : ''}${p.digital ? ' led' : ''}`} aria-label={p.name} aria-pressed={on} data-photo-pin={p.id}
               onMouseEnter={() => onPinHover?.(p.id)} onMouseLeave={() => onPinHover?.(null)}>
-              <span className="pp-face">
+              <span className="bpin-face">
                 {p.photo && <Image src={p.photo} alt="" width={68} height={46} quality={70} unoptimized={!isOurs(p.photo)} draggable={false} />}
               </span>
-              <span className="pp-legs" aria-hidden="true" />
+              <span className="bpin-legs" aria-hidden="true" />
             </button>
           </Marker>
         );
       })}
       <style>{`
-        .pp { display: flex; flex-direction: column; align-items: center; padding: 0; border: none; background: none; cursor: pointer; transform-origin: 50% 100%; transition: transform .18s cubic-bezier(.23,1,.32,1); animation: ppUp .26s cubic-bezier(.23,1,.32,1); touch-action: manipulation; }
-        .pp-face { display: block; width: 68px; height: 46px; box-sizing: content-box; border: 3px solid #fff; border-radius: 4px; overflow: hidden; background: linear-gradient(#CFE3F2, #E8EFF5 62%, #D9C3B2); box-shadow: 0 0 0 1px rgba(10,24,54,.22), 0 5px 12px -3px rgba(10,24,54,.45); }
-        .pp-face img { display: block; width: 100%; height: 100%; object-fit: cover; }
-        .pp.led .pp-face { border-color: #0A1836; }
-        .pp-legs { width: 26px; height: 11px; border: solid #0A1836; border-width: 0 3px; box-sizing: border-box; }
-        .pp:hover, .pp.on { transform: scale(1.14); }
-        .pp.on .pp-face { border-color: #FFC21A; }
-        .pp:focus-visible { outline: none; }
-        .pp:focus-visible .pp-face { box-shadow: 0 0 0 3px #1B4F8A; }
-        @keyframes ppUp { from { transform: scaleY(.2); opacity: 0; } }
-        @media (prefers-reduced-motion: reduce) { .pp { animation: none; transition: none; } }
+        .bpin { display: flex; flex-direction: column; align-items: center; padding: 0; border: none; background: none; cursor: pointer; transform-origin: 50% 100%; transition: transform .18s cubic-bezier(.23,1,.32,1); animation: bpinUp .26s cubic-bezier(.23,1,.32,1); touch-action: manipulation; }
+        .bpin-face { display: block; width: 68px; height: 46px; box-sizing: content-box; border: 3px solid #fff; border-radius: 4px; overflow: hidden; background: linear-gradient(#CFE3F2, #E8EFF5 62%, #D9C3B2); box-shadow: 0 0 0 1px rgba(10,24,54,.22), 0 5px 12px -3px rgba(10,24,54,.45); }
+        .bpin-face img { display: block; width: 100%; height: 100%; object-fit: cover; }
+        .bpin.led .bpin-face { border-color: #0A1836; }
+        .bpin-legs { width: 26px; height: 11px; border: solid #0A1836; border-width: 0 3px; box-sizing: border-box; }
+        .bpin:hover, .bpin.on { transform: scale(1.14); }
+        .bpin.on .bpin-face { border-color: #FFC21A; }
+        .bpin:focus-visible { outline: none; }
+        .bpin:focus-visible .bpin-face { box-shadow: 0 0 0 3px #1B4F8A; }
+        @keyframes bpinUp { from { transform: scaleY(.2); opacity: 0; } }
+        @media (prefers-reduced-motion: reduce) { .bpin { animation: none; transition: none; } }
       `}</style>
     </>
   );
