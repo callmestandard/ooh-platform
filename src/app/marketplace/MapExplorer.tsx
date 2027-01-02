@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import dynamic from 'next/dynamic';
 import SaveButton from '@/components/shortlist/SaveButton';
+import BoardPhoto from '@/components/ui/BoardPhoto';
 import BoardLook from './BoardLook';
 import type { MapBoard, MapView } from './MarketplaceMap';
 import { intelSummary, type BoardIntel } from '@/lib/intel';
@@ -167,8 +168,7 @@ export default function MapExplorer({ boards, filterKey, onOpen, onGrid, initial
       >
         <span className="mx-photo">
           {b.photo_urls?.[0]
-            // eslint-disable-next-line @next/next/no-img-element
-            ? <img src={b.photo_urls[0]} alt="" loading="lazy" decoding="async" width={128} height={96} />
+            ? <BoardPhoto src={b.photo_urls[0]} alt="" sizes="(max-width: 900px) 120px, 230px" />
             : <span className="mx-nophoto">No photo</span>}
         </span>
         <span className="mx-body">
@@ -176,11 +176,7 @@ export default function MapExplorer({ boards, filterKey, onOpen, onGrid, initial
           <span className="mx-place">{b.place}</span>
           <span className="mx-spec">{b.spec}</span>
           {(() => { const p = intelSummary(intel?.get(b.id)).people; return p ? <span className="mx-intel" data-list-intel>{p.replace(' residents within ', ' residents · ')}</span> : null; })()}
-          <span className="mx-foot">
-            {b.priceText
-              ? <span className="mx-price">{b.priceText}<small> /mo{b.guide ? ' · guide' : ''}</small></span>
-              : <span className="mx-price none">Price on request</span>}
-          </span>
+          {b.priceText && <span className="mx-foot"><span className="mx-price">{b.priceText}<small> /mo{b.guide ? ' · guide' : ''}</small></span></span>}
         </span>
         <span className="mx-save" onClick={e => { e.preventDefault(); e.stopPropagation(); }}><SaveButton boardId={b.id} name={b.name} /></span>
         {Number.isFinite(b.latitude) && (
@@ -194,7 +190,7 @@ export default function MapExplorer({ boards, filterKey, onOpen, onGrid, initial
     );
   };
 
-  const fitPadding = useMemo(() => (phone ? { top: 70, bottom: 170, left: 30, right: 30 } : { top: 60, bottom: 60, left: 60, right: 60 }), [phone]);
+  const fitPadding = useMemo(() => (phone ? { top: 130, bottom: 170, left: 40, right: 40 } : { top: 100, bottom: 60, left: 60, right: 60 }), [phone]);
 
   return (
     <div className="mx" data-explorer>
@@ -311,18 +307,16 @@ const CSS = `
 .mx-card:hover, .mx-card.on { background: #F8FAFC; border-color: #E2E8F0; }
 .mx-card.on { box-shadow: inset 3px 0 0 #1B4F8A; }
 .mx-card:focus-visible { outline: 2px solid #1B4F8A; outline-offset: 1px; }
-.mx-photo { width: 128px; height: 96px; flex-shrink: 0; border-radius: 10px; overflow: hidden; background: #F1F5F9; display: block; }
-.mx-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.mx-photo { position: relative; width: 128px; height: 96px; flex-shrink: 0; border-radius: 10px; overflow: hidden; background: #F1F5F9; display: block; }
 .mx-nophoto { display: grid; place-items: center; height: 100%; font-size: 0.6875rem; color: #94A3B8; }
 .mx-body { min-width: 0; flex: 1; display: flex; flex-direction: column; padding: 2px 26px 0 0; }
-.mx-name { font-size: 0.875rem; font-weight: 700; color: #0F172A; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.mx-name { font-size: 0.875rem; font-weight: 700; color: #0F172A; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .mx-place { font-size: 0.75rem; color: #64748B; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mx-spec { font-size: 0.6875rem; color: #94A3B8; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mx-spec { font-size: 0.75rem; color: #64748B; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mx-intel { font-size: 0.6875rem; color: #1B4F8A; font-weight: 600; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mx-foot { margin-top: auto; padding-top: 6px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .mx-price { font-size: 0.9375rem; font-weight: 800; color: #0F172A; letter-spacing: -0.02em; white-space: nowrap; }
 .mx-price small { font-size: 0.6875rem; font-weight: 500; color: #94A3B8; letter-spacing: 0; }
-.mx-price.none { font-size: 0.8125rem; font-weight: 600; color: #64748B; letter-spacing: 0; }
 .mx-save { position: absolute; top: 6px; right: 6px; transform: scale(.82); transform-origin: top right; }
 .mx-street { position: absolute; right: 8px; bottom: 8px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; color: #334155; background: #fff; border: 1px solid #E2E8F0; cursor: pointer; transition: background .12s, color .12s, border-color .12s; }
 .mx-street:hover, .mx-street:focus-visible { background: #0F172A; color: #fff; border-color: #0F172A; outline: none; }
@@ -334,6 +328,19 @@ const CSS = `
 .mx-map { position: relative; min-width: 0; min-height: 0; }
 .mx-map-loading { height: 100%; display: grid; place-items: center; background: #F1F5F9; }
 .mx-map-loading span { width: 24px; height: 24px; border: 2px solid #E2E8F0; border-top-color: #1B4F8A; border-radius: 50%; animation: spin .7s linear infinite; }
+/* Room for it: photos side by side, so four or more boards compare at a glance. */
+@media (min-width: 1200px) {
+  .mx { grid-template-columns: 476px 1fr; }
+  .mx-head { flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+  .mx-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 10px; align-content: start; padding: 12px 12px 90px; }
+  .mx-card { flex-direction: column; gap: 8px; padding: 6px 6px 10px; }
+  .mx-photo { width: 100%; height: 140px; }
+  .mx-body { padding: 0 4px; }
+  .mx-card.on { background: #FFF9E8; border-color: #FFC21A; box-shadow: none; }
+  .mx-save { top: 12px; right: 12px; }
+  .mx-street { top: 110px; right: 12px; bottom: auto; }
+  .mx-empty, .mx-unpinned { grid-column: 1 / -1; }
+}
 @media (max-width: 900px) {
   .mx { grid-template-columns: 1fr; border-top: none; }
   .mx-row-wrap { position: absolute; left: 0; right: 0; bottom: 30px; z-index: 6; pointer-events: none; }

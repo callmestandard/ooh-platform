@@ -5,6 +5,7 @@ import OOHMap, { Popup, Source, Layer, Marker, type MapRef } from '@/components/
 import { boardsWithinRadius, boardsWithinCorridor, corridorPolygon, circlePolygon, type GeoPoint } from '@/components/map/corridor';
 import { fetchDrivingRoute } from '@/components/map/ooh-map-shared';
 import BoardPins, { type BoardPin } from '@/components/map/BoardPins';
+import PhotoPins, { type PhotoPin } from '@/components/map/PhotoPins';
 import { VerificationBadge, VERIFICATION_META, verificationOf, type VerificationStatus } from '@/lib/board-verification';
 import { boardFormatLabel } from '@/lib/board-formats';
 import type { MapStyleKey } from '@/components/map/ooh-map-shared';
@@ -49,7 +50,7 @@ const NIGERIA = { longitude: 7.4951, latitude: 9.0579, zoom: 5.2 };
 // Admin pins follow the verification badges, so map and table read the same.
 const VERIFY_PIN: Record<VerificationStatus, string> = { partner_verified: '#059669', verified: '#1D4ED8', pending: '#94A3B8' };
 
-// Mapbox Standard in its "faded" theme: quiet, so the board pins stand out.
+// Mapbox Standard in its "faded" theme: quiet, so the board photos stand out.
 const FADED = 'mapbox://styles/mapbox/standard';
 type ConfigurableMap = { getStyle?: () => { imports?: { id: string }[] } | undefined; setConfigProperty?: (i: string, k: string, v: unknown) => void };
 function fadeBasemap(map: ConfigurableMap) {
@@ -99,6 +100,8 @@ type Props = {
   clearArea?: number;
   /** Explorer: shown under the area chip once an area is chosen (phones: save the area's boards). */
   areaAction?: React.ReactNode;
+  /** Label of the card's main button. */
+  openLabel?: string;
 };
 
 type AreaMode = 'spot' | 'road';
@@ -120,8 +123,11 @@ function coreOf(boards: MapBoard[]): MapBoard[] {
 export default function MarketplaceMap({
   boards, onOpen, hoveredId = null, onHover, selectedId, onSelect, onView, initialCamera,
   fitKey, trimOutliers, cooperative = true, preview = true, explorer, verificationColors, focus, fitPadding, intel,
-  onArea, clearArea = 0, areaAction,
+  onArea, clearArea = 0, areaAction, openLabel = 'View board',
 }: Props) {
+  // Prices off: each pin is a little billboard with the board's own photo.
+  const photoMode = !verificationColors && !SHOW_PRICES;
+
   // ── Select an area: a circle around a spot, or a strip along a road ──
   const [drawing, setDrawing] = useState(false);
   const [areaMode, setAreaMode] = useState<AreaMode>('spot');
@@ -272,6 +278,11 @@ export default function MarketplaceMap({
   );
   const activeIds = useMemo(() => [selId, hoveredId].filter((x): x is string => !!x), [selId, hoveredId]);
   const byId = useMemo(() => new Map(boards.map(b => [b.id, b])), [boards]);
+  const photoPins = useMemo<PhotoPin[]>(
+    () => boards.map(b => ({ id: b.id, lng: b.longitude, lat: b.latitude, name: b.name, photo: b.photo_urls?.[0], digital: b.digital })),
+    [boards],
+  );
+  const pickPin = (id: string) => { if (drawing) return; if (id !== selId) trackMap('board_click', 'pin', id); select(id === selId ? null : id); };
   const open = preview && selId ? byId.get(selId) ?? null : null;
 
   return (
@@ -279,7 +290,7 @@ export default function MarketplaceMap({
       <OOHMap
         ref={mapRef}
         styleKey={style}
-        mapStyleUrl={explorer && style === 'light' ? FADED : undefined}
+        mapStyleUrl={(explorer ? style === 'light' : photoMode) ? FADED : undefined}
         initialViewState={initialCamera ? { longitude: initialCamera.lng, latitude: initialCamera.lat, zoom: initialCamera.zoom } : NIGERIA}
         cooperativeGestures={cooperative}
         dragRotate={false}
@@ -331,11 +342,15 @@ export default function MarketplaceMap({
           sourceId="marketplace-boards"
           pins={pins}
           activeIds={activeIds}
-          onPinClick={id => { if (drawing) return; if (id !== selId) trackMap('board_click', 'pin', id); select(id === selId ? null : id); }}
+          onPinClick={pickPin}
           onPinHover={onHover}
           onStackClick={(ids, at) => { if (drawing) return; select(null); setStack({ ids, at }); }}
           prices={!verificationColors && SHOW_PRICES}
+          clusterRadius={photoMode ? 62 : undefined}
         />
+        {photoMode && (
+          <PhotoPins sourceId="marketplace-boards" pins={photoPins} activeIds={activeIds} hideId={open?.id} passThrough={drawing} onPinClick={pickPin} onPinHover={onHover} />
+        )}
 
         {open && (
           <Popup longitude={open.longitude} latitude={open.latitude} anchor="bottom" offset={18} closeButton={false} closeOnClick={false} onClose={() => select(null)} maxWidth="280px" className="ooh-map-card">
@@ -377,7 +392,7 @@ export default function MarketplaceMap({
                   ) : null}
                   <button type="button" onClick={() => onOpen(open.id)} style={open.href
                     ? { flex: 1, padding: '8px 0', border: '1px solid #E2E8F0', background: '#fff', color: '#0F172A', borderRadius: 9, fontSize: '0.8125rem', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }
-                    : { flex: 1, padding: '8px 0', border: 'none', background: '#1B4F8A', color: '#fff', borderRadius: 9, fontSize: '0.8125rem', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>View board</button>
+                    : { flex: 1, padding: '8px 0', border: 'none', background: '#1B4F8A', color: '#fff', borderRadius: 9, fontSize: '0.8125rem', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>{openLabel}</button>
                   {explorer && !open.href && <StreetViewButton board={open} />}
                 </div>
               </div>
@@ -538,6 +553,7 @@ export default function MarketplaceMap({
       )}
 
       <style>{`
+        .ooh-map-card { z-index: 1001; }
         .ooh-map-card .mapboxgl-popup-content { padding: 0; border-radius: 14px; box-shadow: 0 18px 40px -12px rgba(15,23,42,.35), 0 0 0 1px rgba(15,23,42,.06); position: relative; }
         .ooh-map-card .mapboxgl-popup-tip { border-top-color: #fff; }
         .ooh-map-card { animation: oohCardIn .16s ease-out; }

@@ -6,7 +6,7 @@ const LocationPinPicker = dynamic(() => import('./LocationPinPicker'), {
   ssr: false,
   loading: () => (
     <div style={{
-      height: 280,
+      height: 340,
       background: '#F1F5F9',
       borderRadius: 10,
       border: '1px solid #E2E8F0',

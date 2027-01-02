@@ -17,6 +17,7 @@ import { MVP_MODE } from '@/lib/mvp';
 import { createNotification } from '@/lib/notifications';
 import LocationPinPickerLoader from './LocationPinPickerLoader';
 import LocationSearch from './LocationSearch';
+import ListingPreview, { BoardScale } from './ListingPreview';
 import SavedContacts from '@/components/admin/SavedContacts';
 import { ownerContactKey } from '@/lib/owner-contacts';
 import OwnerPicker, { type OwnerAccount, type OwnerChoice } from '@/components/admin/OwnerPicker';
@@ -44,11 +45,19 @@ const NIGERIAN_CITIES = [
 
 const NIGERIA_STATES = [
   'Abia','Adamawa','Akwa Ibom','Anambra','Bauchi','Bayelsa','Benue','Borno',
-  'Cross River','Delta','Ebonyi','Edo','Ekiti','Enugu','FCT - Abuja','Gombe',
+  'Cross River','Delta','Ebonyi','Edo','Ekiti','Enugu','FCT','Gombe',
   'Imo','Jigawa','Kaduna','Kano','Katsina','Kebbi','Kogi','Kwara','Lagos',
   'Nasarawa','Niger','Ogun','Ondo','Osun','Oyo','Plateau','Rivers','Sokoto',
   'Taraba','Yobe','Zamfara',
 ];
+
+// Picking a city fills in its state (still editable).
+const CITY_STATE: Record<string, string> = {
+  Lagos: 'Lagos', Abuja: 'FCT', 'Port Harcourt': 'Rivers', Kano: 'Kano', Ibadan: 'Oyo', 'Benin City': 'Edo', Enugu: 'Enugu',
+  Aba: 'Abia', Warri: 'Delta', Onitsha: 'Anambra', Kaduna: 'Kaduna', Jos: 'Plateau', Ilorin: 'Kwara', Calabar: 'Cross River', Akure: 'Ondo',
+  Uyo: 'Akwa Ibom', Osogbo: 'Osun', Owerri: 'Imo', Maiduguri: 'Borno', Zaria: 'Kaduna', Abeokuta: 'Ogun', Asaba: 'Delta',
+  Umuahia: 'Abia', Bauchi: 'Bauchi', Sokoto: 'Sokoto', Yola: 'Adamawa', Makurdi: 'Benue', Lokoja: 'Kogi', Lafia: 'Nasarawa', Gusau: 'Zamfara',
+};
 
 const FORMAT_OPTIONS = [
   {
@@ -187,16 +196,16 @@ function StepIndicator({ step }: { step: Step }) {
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
             <div style={{
               width: 36, height: 36, borderRadius: '50%',
-              background: step === s.n ? '#7C3AED' : step > s.n ? '#10B981' : '#E2E8F0',
+              background: step === s.n ? '#1B4F8A' : step > s.n ? '#10B981' : '#E2E8F0',
               color: step >= s.n ? '#fff' : '#94A3B8',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
               fontSize: step > s.n ? '1rem' : '0.875rem', fontWeight: 700,
               transition: 'all 0.2s',
-              boxShadow: step === s.n ? '0 0 0 4px rgba(124,58,237,0.15)' : 'none',
+              boxShadow: step === s.n ? '0 0 0 4px rgba(27,79,138,0.15)' : 'none',
             }}>
               {step > s.n ? '✓' : s.n}
             </div>
-            <span style={{ fontSize: '0.6875rem', fontWeight: step === s.n ? 700 : 500, color: step === s.n ? '#7C3AED' : step > s.n ? '#10B981' : '#94A3B8', whiteSpace: 'nowrap' }}>
+            <span style={{ fontSize: '0.6875rem', fontWeight: step === s.n ? 700 : 500, color: step === s.n ? '#1B4F8A' : step > s.n ? '#10B981' : '#94A3B8', whiteSpace: 'nowrap' }}>
               {s.label}
             </span>
           </div>
@@ -224,7 +233,7 @@ function Input({ value, onChange, type = 'text', placeholder, required, prefix }
 }) {
   const [focused, setFocused] = useState(false);
   return (
-    <div style={{ position: 'relative', display: 'flex', alignItems: 'center', border: `1px solid ${focused ? '#7C3AED' : '#E2E8F0'}`, borderRadius: 8, background: '#fff', transition: 'border-color 0.15s', overflow: 'hidden' }}>
+    <div style={{ position: 'relative', display: 'flex', alignItems: 'center', border: `1px solid ${focused ? '#1B4F8A' : '#E2E8F0'}`, borderRadius: 8, background: '#fff', transition: 'border-color 0.15s', overflow: 'hidden' }}>
       {prefix && (
         <span style={{ padding: '0 10px 0 12px', fontSize: '0.875rem', fontWeight: 600, color: '#64748B', borderRight: '1px solid #E2E8F0', background: '#F8FAFC', alignSelf: 'stretch', display: 'flex', alignItems: 'center', whiteSpace: 'nowrap' }}>
           {prefix}
@@ -250,7 +259,7 @@ function Select({ value, onChange, options, placeholder }: {
 }) {
   const [focused, setFocused] = useState(false);
   return (
-    <div style={{ position: 'relative', border: `1px solid ${focused ? '#7C3AED' : '#E2E8F0'}`, borderRadius: 8, background: '#fff', transition: 'border-color 0.15s', overflow: 'hidden' }}>
+    <div style={{ position: 'relative', border: `1px solid ${focused ? '#1B4F8A' : '#E2E8F0'}`, borderRadius: 8, background: '#fff', transition: 'border-color 0.15s', overflow: 'hidden' }}>
       <select
         value={value}
         onChange={e => onChange(e.target.value)}
@@ -647,7 +656,7 @@ function PostBoardContent() {
         <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
           <button
             onClick={() => router.push('/dashboard/owner')}
-            style={{ background: '#7C3AED', color: '#fff', border: 'none', padding: '12px 28px', borderRadius: 10, fontSize: '0.9375rem', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}
+            style={{ background: '#1B4F8A', color: '#fff', border: 'none', padding: '12px 28px', borderRadius: 10, fontSize: '0.9375rem', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}
           >
             View My Boards
           </button>
@@ -659,14 +668,14 @@ function PostBoardContent() {
               setFormat('billboard'); setWidth(''); setHeight(''); setFaceCount(1); setIlluminated(false); setPhotos([]);
               setBoardName(''); setAskingRate(''); setNotes(''); setArea('');
             }}
-            style={{ background: '#fff', color: '#7C3AED', border: '1.5px solid #7C3AED', padding: '12px 28px', borderRadius: 10, fontSize: '0.9375rem', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}
+            style={{ background: '#fff', color: '#1B4F8A', border: '1.5px solid #1B4F8A', padding: '12px 28px', borderRadius: 10, fontSize: '0.9375rem', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}
           >
             + Post Another Board
           </button>
         </div>
 
         {/* Tips */}
-        <div style={{ background: '#F5F3FF', border: '1px solid #DDD6FE', borderRadius: 12, padding: '20px 24px', marginTop: 32, textAlign: 'left' }}>
+        <div style={{ background: '#EFF6FF', border: '1px solid #BFDBFE', borderRadius: 12, padding: '20px 24px', marginTop: 32, textAlign: 'left' }}>
           <p style={{ fontSize: '0.875rem', fontWeight: 700, color: '#5B21B6', margin: '0 0 10px' }}>Tips to get more enquiries</p>
           <ul style={{ margin: 0, padding: '0 0 0 18px', display: 'flex', flexDirection: 'column', gap: 6 }}>
             {[
@@ -724,7 +733,7 @@ function PostBoardContent() {
       </div>
 
       {/* Card container */}
-      <div style={{ maxWidth: 660, margin: '0 auto' }}>
+      <div className="pb-wrap">
         {!adminMode && <OwnerApprovalNotice />}
         {adminMode && (
           <div data-admin-board style={{ background: '#F8FAFC', border: '1px solid #E8EDF2', borderRadius: 16, padding: '1.25rem 1.5rem', marginBottom: 20 }}>
@@ -751,7 +760,8 @@ function PostBoardContent() {
         )}
         <StepIndicator step={step} />
 
-        <div style={{ background: '#fff', border: '1px solid #E8EDF2', borderRadius: 16, padding: '2rem', boxShadow: '0 1px 4px rgba(0,0,0,0.04)' }}>
+        <div className="pb-cols">
+        <div style={{ background: '#fff', border: '1px solid #E8EDF2', borderRadius: 16, padding: 'clamp(1.1rem, 4vw, 2rem)', minWidth: 0, boxShadow: '0 1px 4px rgba(0,0,0,0.04)' }}>
 
           {/* ── Step 1: Location ── */}
           {step === 1 && (
@@ -762,12 +772,13 @@ function PostBoardContent() {
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 14 }}>
                 {/* City */}
                 <div>
                   <FieldLabel required>City</FieldLabel>
                   <Select
                     value={city}
-                    onChange={v => { setCity(v); setError(''); }}
+                    onChange={v => { setCity(v); if (CITY_STATE[v]) setState(CITY_STATE[v]); setError(''); }}
                     placeholder="Select city..."
                     options={NIGERIAN_CITIES.map(c => ({ value: c, label: c }))}
                   />
@@ -780,30 +791,10 @@ function PostBoardContent() {
                     value={state}
                     onChange={setState}
                     placeholder="Select state..."
-                    options={NIGERIA_STATES.map(s => ({ value: s, label: s }))}
+                    options={NIGERIA_STATES.map(s => ({ value: s, label: s === 'FCT' ? 'Abuja (FCT)' : s }))}
                   />
                 </div>
 
-                {/* Area / neighbourhood — buyers filter by this */}
-                <div>
-                  <FieldLabel>Area</FieldLabel>
-                  <Input value={area} onChange={setArea} placeholder="e.g. Lekki Phase 1, Ikeja GRA, Wuse II" />
-                  <p style={{ fontSize: '0.6875rem', color: '#94A3B8', margin: '4px 0 0' }}>
-                    Buyers filter the marketplace by area
-                  </p>
-                </div>
-
-                {/* Street address */}
-                <div>
-                  <FieldLabel required>Street address / landmark</FieldLabel>
-                  <Input
-                    value={address}
-                    onChange={v => { setAddress(v); setError(''); }}
-                    placeholder="e.g. Along Eko Bridge, opposite GTBank HQ"
-                  />
-                  <p style={{ fontSize: '0.6875rem', color: '#94A3B8', margin: '4px 0 0' }}>
-                    Include a nearby landmark so agencies can locate it easily
-                  </p>
                 </div>
 
                 {/* Map pin picker */}
@@ -817,7 +808,7 @@ function PostBoardContent() {
                       type="button"
                       onClick={useMyLocation}
                       disabled={locating}
-                      style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#7C3AED', color: '#fff', border: 'none', padding: '8px 14px', borderRadius: 8, fontSize: '0.75rem', fontWeight: 600, cursor: locating ? 'default' : 'pointer', fontFamily: 'inherit', opacity: locating ? 0.7 : 1, flexShrink: 0 }}
+                      style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#1B4F8A', color: '#fff', border: 'none', padding: '8px 14px', borderRadius: 8, fontSize: '0.75rem', fontWeight: 600, cursor: locating ? 'default' : 'pointer', fontFamily: 'inherit', opacity: locating ? 0.7 : 1, flexShrink: 0 }}
                     >
                       {locating ? (
                         <div style={{ width: 12, height: 12, border: '2px solid rgba(255,255,255,0.4)', borderTopColor: '#fff', borderRadius: '50%', animation: 'spin 0.7s linear infinite' }} />
@@ -851,6 +842,29 @@ function PostBoardContent() {
                     }}
                   />
                 </div>
+
+                {/* Area / neighbourhood — buyers filter by this */}
+                <div>
+                  <FieldLabel>Area</FieldLabel>
+                  <Input value={area} onChange={setArea} placeholder="e.g. Lekki Phase 1, Ikeja GRA, Wuse II" />
+                  <p style={{ fontSize: '0.6875rem', color: '#94A3B8', margin: '4px 0 0' }}>
+                    Buyers filter the marketplace by area
+                  </p>
+                </div>
+
+                {/* Street address */}
+                <div>
+                  <FieldLabel required>Street address / landmark</FieldLabel>
+                  <Input
+                    value={address}
+                    onChange={v => { setAddress(v); setError(''); }}
+                    placeholder="e.g. Along Eko Bridge, opposite GTBank HQ"
+                  />
+                  <p style={{ fontSize: '0.6875rem', color: '#94A3B8', margin: '4px 0 0' }}>
+                    Include a nearby landmark so agencies can locate it easily
+                  </p>
+                </div>
+
               </div>
             </div>
           )}
@@ -877,11 +891,11 @@ function PostBoardContent() {
                         style={{
                           display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8,
                           padding: '14px 8px',
-                          border: `2px solid ${format === opt.value ? '#7C3AED' : '#E2E8F0'}`,
+                          border: `2px solid ${format === opt.value ? '#1B4F8A' : '#E2E8F0'}`,
                           borderRadius: 10,
-                          background: format === opt.value ? '#F5F3FF' : '#fff',
+                          background: format === opt.value ? '#EFF6FF' : '#fff',
                           cursor: 'pointer',
-                          color: format === opt.value ? '#7C3AED' : '#64748B',
+                          color: format === opt.value ? '#1B4F8A' : '#64748B',
                           transition: 'all 0.15s',
                           fontFamily: 'inherit',
                         }}
@@ -892,7 +906,7 @@ function PostBoardContent() {
                     ))}
                   </div>
                   {format && (
-                    <p style={{ fontSize: '0.75rem', color: '#7C3AED', margin: '6px 0 0', fontWeight: 500 }}>
+                    <p style={{ fontSize: '0.75rem', color: '#1B4F8A', margin: '6px 0 0', fontWeight: 500 }}>
                       {FORMAT_OPTIONS.find(f => f.value === format)?.desc}
                     </p>
                   )}
@@ -906,11 +920,7 @@ function PostBoardContent() {
                     <span style={{ fontSize: '1.25rem', color: '#94A3B8', fontWeight: 300, textAlign: 'center' }}>×</span>
                     <Input value={height} onChange={setHeight} placeholder="Height" type="number" />
                   </div>
-                  {width && height && (
-                    <p style={{ fontSize: '0.75rem', color: '#64748B', margin: '5px 0 0' }}>
-                      {width}m × {height}m = {(parseFloat(width) * parseFloat(height)).toFixed(1)} m²
-                    </p>
-                  )}
+                  <BoardScale width={parseFloat(width)} height={parseFloat(height)} />
                 </div>
 
                 {/* Face count + Illuminated */}
@@ -925,10 +935,10 @@ function PostBoardContent() {
                           onClick={() => setFaceCount(n)}
                           style={{
                             flex: 1, padding: '9px 0',
-                            border: `2px solid ${faceCount === n ? '#7C3AED' : '#E2E8F0'}`,
+                            border: `2px solid ${faceCount === n ? '#1B4F8A' : '#E2E8F0'}`,
                             borderRadius: 8,
-                            background: faceCount === n ? '#F5F3FF' : '#fff',
-                            color: faceCount === n ? '#7C3AED' : '#64748B',
+                            background: faceCount === n ? '#EFF6FF' : '#fff',
+                            color: faceCount === n ? '#1B4F8A' : '#64748B',
                             fontSize: '0.9375rem', fontWeight: 700,
                             cursor: 'pointer', fontFamily: 'inherit',
                             transition: 'all 0.15s',
@@ -950,10 +960,10 @@ function PostBoardContent() {
                           onClick={() => setIlluminated(opt.v)}
                           style={{
                             flex: 1, padding: '9px 0',
-                            border: `2px solid ${illuminated === opt.v ? '#7C3AED' : '#E2E8F0'}`,
+                            border: `2px solid ${illuminated === opt.v ? '#1B4F8A' : '#E2E8F0'}`,
                             borderRadius: 8,
-                            background: illuminated === opt.v ? '#F5F3FF' : '#fff',
-                            color: illuminated === opt.v ? '#7C3AED' : '#64748B',
+                            background: illuminated === opt.v ? '#EFF6FF' : '#fff',
+                            color: illuminated === opt.v ? '#1B4F8A' : '#64748B',
                             fontSize: '0.75rem', fontWeight: 600,
                             cursor: 'pointer', fontFamily: 'inherit',
                             transition: 'all 0.15s',
@@ -981,26 +991,28 @@ function PostBoardContent() {
                   {/* Drop zone */}
                   {photos.length < 5 && (
                     <div
+                      role="button" tabIndex={0} aria-label="Add photos"
+                      onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInputRef.current?.click(); } }}
                       onClick={() => fileInputRef.current?.click()}
                       onDragOver={handleDragOver}
                       onDragLeave={handleDragLeave}
                       onDrop={handleDrop}
                       style={{
-                        border: `2px dashed ${dragging ? '#7C3AED' : '#E2E8F0'}`,
+                        border: `2px dashed ${dragging ? '#1B4F8A' : '#E2E8F0'}`,
                         borderRadius: 10,
                         padding: '28px 20px',
                         textAlign: 'center',
                         cursor: 'pointer',
-                        background: dragging ? '#F5F3FF' : '#FAFBFF',
+                        background: dragging ? '#EFF6FF' : '#FAFBFF',
                         transition: 'all 0.15s',
                         marginBottom: photos.length > 0 ? 12 : 0,
                       }}
                     >
-                      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke={dragging ? '#7C3AED' : '#94A3B8'} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" style={{ margin: '0 auto 8px', display: 'block' }}>
+                      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke={dragging ? '#1B4F8A' : '#94A3B8'} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" style={{ margin: '0 auto 8px', display: 'block' }}>
                         <rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/>
                         <polyline points="21 15 16 10 5 21"/>
                       </svg>
-                      <p style={{ fontSize: '0.875rem', fontWeight: 600, color: dragging ? '#7C3AED' : '#374151', margin: '0 0 2px' }}>
+                      <p style={{ fontSize: '0.875rem', fontWeight: 600, color: dragging ? '#1B4F8A' : '#374151', margin: '0 0 2px' }}>
                         {dragging ? 'Drop photos here' : 'Click to upload photos'}
                       </p>
                       <p style={{ fontSize: '0.75rem', color: '#94A3B8', margin: 0 }}>
@@ -1027,9 +1039,9 @@ function PostBoardContent() {
                           )}
                           {!p.uploading && (
                             <button
-                              type="button"
+                              type="button" aria-label="Remove photo"
                               onClick={() => removePhoto(p.preview)}
-                              style={{ position: 'absolute', top: 3, right: 3, width: 18, height: 18, borderRadius: '50%', background: 'rgba(0,0,0,0.6)', color: '#fff', border: 'none', cursor: 'pointer', fontSize: '0.625rem', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', lineHeight: 1 }}
+                              style={{ position: 'absolute', top: 3, right: 3, width: 26, height: 26, borderRadius: '50%', background: 'rgba(0,0,0,0.6)', color: '#fff', border: 'none', cursor: 'pointer', fontSize: '0.625rem', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', lineHeight: 1 }}
                             >
                               ×
                             </button>
@@ -1043,7 +1055,7 @@ function PostBoardContent() {
                   )}
 
                   <p style={{ fontSize: '0.6875rem', color: '#94A3B8', margin: '6px 0 0' }}>
-                    Listings with photos get 3× more enquiries from agencies
+                    The first photo is the one buyers see on the map and in search
                   </p>
                 </div>
               </div>
@@ -1055,7 +1067,7 @@ function PostBoardContent() {
             <form onSubmit={handleSubmit} className="step-enter">
               <div style={{ marginBottom: '1.5rem' }}>
                 <h2 style={{ fontSize: '1.0625rem', fontWeight: 700, color: '#0F172A', margin: '0 0 4px' }}>Set your asking price</h2>
-                <p style={{ fontSize: '0.8125rem', color: '#94A3B8', margin: 0 }}>Agencies will see this and make counter-offers</p>
+                <p style={{ fontSize: '0.8125rem', color: '#94A3B8', margin: 0 }}>Buyers see “Price on request”. Our team uses your rate when one asks.</p>
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
@@ -1069,7 +1081,7 @@ function PostBoardContent() {
                     required
                   />
                   {!boardName && city && (
-                    <button type="button" onClick={autoName} style={{ fontSize: '0.6875rem', color: '#7C3AED', fontWeight: 600, background: 'none', border: 'none', cursor: 'pointer', marginTop: 4, padding: 0, fontFamily: 'inherit' }}>
+                    <button type="button" onClick={autoName} style={{ fontSize: '0.6875rem', color: '#1B4F8A', fontWeight: 600, background: 'none', border: 'none', cursor: 'pointer', marginTop: 4, padding: 0, fontFamily: 'inherit' }}>
                       Auto-fill name →
                     </button>
                   )}
@@ -1132,7 +1144,7 @@ function PostBoardContent() {
                           <button
                             type="button"
                             onClick={() => setAskingRate(String(Math.round((b.min + b.max) / 2)))}
-                            style={{ fontSize: '0.6875rem', fontWeight: 700, color: '#7C3AED', background: '#F5F3FF', border: 'none', padding: '3px 8px', borderRadius: 5, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}
+                            style={{ fontSize: '0.6875rem', fontWeight: 700, color: '#1B4F8A', background: '#EFF6FF', border: 'none', padding: '3px 8px', borderRadius: 5, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}
                           >
                             {formatNaira(b.min)} – {formatNaira(b.max)}
                           </button>
@@ -1172,7 +1184,7 @@ function PostBoardContent() {
                 <div>
                   <FieldLabel>Additional notes (optional)</FieldLabel>
                   <div style={{ border: '1px solid #E2E8F0', borderRadius: 8, overflow: 'hidden', transition: 'border-color 0.15s' }}
-                    onFocus={e => (e.currentTarget.style.borderColor = '#7C3AED')}
+                    onFocus={e => (e.currentTarget.style.borderColor = '#1B4F8A')}
                     onBlur={e => (e.currentTarget.style.borderColor = '#E2E8F0')}
                   >
                     <textarea
@@ -1187,8 +1199,8 @@ function PostBoardContent() {
 
                 {/* Summary card */}
                 {boardName && (askingRate || adminMode) && (
-                  <div style={{ background: 'linear-gradient(135deg, #F5F3FF 0%, #EFF6FF 100%)', border: '1px solid #DDD6FE', borderRadius: 12, padding: '16px 18px' }}>
-                    <p style={{ fontSize: '0.6875rem', fontWeight: 700, color: '#7C3AED', textTransform: 'uppercase', letterSpacing: '0.07em', margin: '0 0 10px' }}>Your listing preview</p>
+                  <div style={{ background: 'linear-gradient(135deg, #EFF6FF 0%, #EFF6FF 100%)', border: '1px solid #BFDBFE', borderRadius: 12, padding: '16px 18px' }}>
+                    <p style={{ fontSize: '0.6875rem', fontWeight: 700, color: '#1B4F8A', textTransform: 'uppercase', letterSpacing: '0.07em', margin: '0 0 10px' }}>Your listing preview</p>
                     <p style={{ fontSize: '1rem', fontWeight: 700, color: '#0F172A', margin: '0 0 4px' }}>{boardName}</p>
                     <p style={{ fontSize: '0.8125rem', color: '#475569', margin: '0 0 10px' }}>
                       {FORMAT_OPTIONS.find(f => f.value === format)?.label} · {width}×{height}m · {faceCount} face{faceCount > 1 ? 's' : ''} · {illuminated ? 'Illuminated' : 'Not illuminated'}
@@ -1198,7 +1210,7 @@ function PostBoardContent() {
                     </p>
                     <div style={{ display: 'flex', alignItems: 'baseline', gap: 4 }}>
                       {askingRate ? (<>
-                        <span style={{ fontSize: '1.375rem', fontWeight: 800, color: '#7C3AED', fontFamily: 'monospace' }}>
+                        <span style={{ fontSize: '1.375rem', fontWeight: 800, color: '#1B4F8A', fontFamily: 'monospace' }}>
                           {formatNaira(parseFloat(askingRate) || 0)}
                         </span>
                         <span style={{ fontSize: '0.8125rem', color: '#94A3B8' }}>/month asking</span>
@@ -1223,7 +1235,7 @@ function PostBoardContent() {
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#EF4444" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
                 <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
               </svg>
-              <p style={{ fontSize: '0.8125rem', color: '#991B1B', margin: 0, fontWeight: 500 }}>{error}</p>
+              <p role="alert" style={{ fontSize: '0.8125rem', color: '#991B1B', margin: 0, fontWeight: 500 }}>{error}</p>
             </div>
           )}
 
@@ -1248,7 +1260,7 @@ function PostBoardContent() {
               <button
                 type="button"
                 onClick={nextStep}
-                style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#7C3AED', color: '#fff', border: 'none', padding: '10px 24px', borderRadius: 10, fontSize: '0.875rem', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}
+                style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#1B4F8A', color: '#fff', border: 'none', padding: '10px 24px', borderRadius: 10, fontSize: '0.875rem', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}
               >
                 Continue
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -1260,7 +1272,7 @@ function PostBoardContent() {
                 type="submit"
                 onClick={handleSubmit}
                 disabled={submitting}
-                style={{ display: 'flex', alignItems: 'center', gap: 8, background: submitting ? '#A78BFA' : '#7C3AED', color: '#fff', border: 'none', padding: '11px 28px', borderRadius: 10, fontSize: '0.9375rem', fontWeight: 700, cursor: submitting ? 'default' : 'pointer', fontFamily: 'inherit', boxShadow: '0 2px 8px rgba(124,58,237,0.25)' }}
+                style={{ display: 'flex', alignItems: 'center', gap: 8, background: submitting ? '#8FB0D3' : '#1B4F8A', color: '#fff', border: 'none', padding: '11px 28px', borderRadius: 10, fontSize: '0.9375rem', fontWeight: 700, cursor: submitting ? 'default' : 'pointer', fontFamily: 'inherit', boxShadow: '0 2px 8px rgba(27,79,138,0.25)' }}
               >
                 {submitting ? (
                   <>
@@ -1280,9 +1292,24 @@ function PostBoardContent() {
           </div>
         </div>
 
+        <ListingPreview
+          name={boardName.trim()}
+          place={[area.trim(), city].filter(Boolean).join(', ')}
+          format={FORMAT_OPTIONS.find(f => f.value === format)?.label ?? ''}
+          photo={photos[0]?.preview ?? null}
+          width={parseFloat(width)} height={parseFloat(height)} lit={illuminated}
+          checks={[
+            { label: 'Pinned on the map', done: !!latitude && !!longitude },
+            { label: 'Area, so buyers can filter to it', done: !!area.trim() },
+            { label: 'Size', done: parseFloat(width) > 0 && parseFloat(height) > 0 },
+            { label: 'At least one photo', done: photos.some(p => p.url) },
+          ]}
+        />
+        </div>
+
         {/* Progress note */}
-        <p style={{ textAlign: 'center', fontSize: '0.6875rem', color: '#CBD5E1', margin: '12px 0 0' }}>
-          Step {step} of 3 · Your progress is saved as you go
+        <p style={{ textAlign: 'center', fontSize: '0.75rem', color: '#64748B', margin: '12px 0 0' }}>
+          Step {step} of 3. Keep this page open until you finish.
         </p>
       </div>
     </div>

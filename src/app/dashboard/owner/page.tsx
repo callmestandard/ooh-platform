@@ -9,7 +9,8 @@
 
 import OwnerApprovalNotice from '@/components/owner/OwnerApprovalNotice';
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { createPortal } from 'react-dom';
+import { useRouter, useSearchParams } from 'next/navigation';
 import DownloadInvoice from '@/components/invoice/DownloadInvoice';
 import LocationPinPickerLoader from './post-board/LocationPinPickerLoader';
 import { RoleGuard } from '@/components/layout/RoleGuard';
@@ -21,7 +22,7 @@ import { getActivityActor, logActivity } from '@/lib/activity-log';
 import PrintStatusPanel from '@/components/print/PrintStatusPanel';
 import { attachVisibleRates, fillOwnerAgreedRates } from '@/lib/board-rates';
 import { type PrintTask, PRINT_STATUS_LABELS, PRINT_STATUS_STYLE, fetchPrintTasksForBookings } from '@/lib/print-tasks';
-import { VerificationBadge } from '@/lib/board-verification';
+import OwnerBoards from '@/components/owner/OwnerBoards';
 import { mvpTabs } from '@/lib/mvp';
 import { BOARD_PUBLIC_COLUMNS, withBoardPrivate } from '@/lib/board-private';
 
@@ -138,7 +139,7 @@ const FORMAT_OPTIONS = [
 
 const NIGERIA_STATES = [
   'Abia','Adamawa','Akwa Ibom','Anambra','Bauchi','Bayelsa','Benue','Borno','Cross River',
-  'Delta','Ebonyi','Edo','Ekiti','Enugu','FCT - Abuja','Gombe','Imo','Jigawa','Kaduna',
+  'Delta','Ebonyi','Edo','Ekiti','Enugu','FCT','Gombe','Imo','Jigawa','Kaduna',
   'Kano','Katsina','Kebbi','Kogi','Kwara','Lagos','Nasarawa','Niger','Ogun','Ondo',
   'Osun','Oyo','Plateau','Rivers','Sokoto','Taraba','Yobe','Zamfara',
 ];
@@ -165,8 +166,8 @@ function BookingPill({ status }: { status: string }) {
   const map: Record<string, { bg: string; color: string; dot: string; label: string }> = {
     pending:     { bg: '#FFFBEB', color: '#92400E', dot: '#F59E0B', label: 'Pending' },
     negotiating: { bg: '#EFF6FF', color: '#1E3A8A', dot: '#3B82F6', label: 'Negotiating' },
-    agreed:      { bg: '#F5F3FF', color: '#3730A3', dot: '#8B5CF6', label: 'Agreed' },
-    signed:      { bg: '#F5F3FF', color: '#3730A3', dot: '#8B5CF6', label: 'Signed' },
+    agreed:      { bg: '#EFF6FF', color: '#3730A3', dot: '#3A72B0', label: 'Agreed' },
+    signed:      { bg: '#EFF6FF', color: '#3730A3', dot: '#3A72B0', label: 'Signed' },
     live:        { bg: '#ECFDF5', color: '#065F46', dot: '#10B981', label: 'Live' },
     completed:   { bg: '#EFF6FF', color: '#1E3A8A', dot: '#3B82F6', label: 'Completed' },
     declined:    { bg: '#FEF2F2', color: '#7F1D1D', dot: '#EF4444', label: 'Declined' },
@@ -219,7 +220,7 @@ function FieldInput({ value, onChange, type = 'text', placeholder, required }: {
         fontFamily: 'inherit', boxSizing: 'border-box',
         color: '#0F172A', background: '#fff',
       }}
-      onFocus={e => e.currentTarget.style.borderColor = '#7C3AED'}
+      onFocus={e => e.currentTarget.style.borderColor = '#1B4F8A'}
       onBlur={e => e.currentTarget.style.borderColor = '#E2E8F0'}
     />
   );
@@ -322,7 +323,7 @@ function RateCardTab({ boards, formatNaira, onSave }: { boards: Board[]; formatN
         <button
           onClick={handleSave}
           disabled={saving}
-          style={{ padding: '9px 20px', background: saved ? '#10B981' : saving ? '#A78BFA' : '#7C3AED', color: '#fff', border: 'none', borderRadius: 9, fontSize: '0.8125rem', fontWeight: 700, cursor: saving ? 'not-allowed' : 'pointer', fontFamily: 'inherit', transition: 'background 0.3s' }}
+          style={{ padding: '9px 20px', background: saved ? '#10B981' : saving ? '#8FB0D3' : '#1B4F8A', color: '#fff', border: 'none', borderRadius: 9, fontSize: '0.8125rem', fontWeight: 700, cursor: saving ? 'not-allowed' : 'pointer', fontFamily: 'inherit', transition: 'background 0.3s' }}
         >
           {saving ? 'Saving…' : saved ? '✓ Saved' : 'Save rate card'}
         </button>
@@ -342,7 +343,7 @@ function RateCardTab({ boards, formatNaira, onSave }: { boards: Board[]; formatN
         </select>
         <div style={{ flexShrink: 0, textAlign: 'right' }}>
           <p style={{ fontSize: '0.6875rem', color: '#94A3B8', margin: '0 0 2px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Current asking rate</p>
-          <p style={{ fontSize: '1rem', fontWeight: 800, color: '#7C3AED', fontFamily: 'monospace', margin: 0 }}>{formatNaira(selectedBoard.asking_rate)}/mo</p>
+          <p style={{ fontSize: '1rem', fontWeight: 800, color: '#1B4F8A', fontFamily: 'monospace', margin: 0 }}>{formatNaira(selectedBoard.asking_rate)}/mo</p>
         </div>
       </div>
 
@@ -352,14 +353,14 @@ function RateCardTab({ boards, formatNaira, onSave }: { boards: Board[]; formatN
         <div style={{ background: '#fff', border: '1px solid #E8EDF2', borderRadius: 12, padding: '18px 20px' }}>
           <p style={{ fontSize: '0.75rem', fontWeight: 700, color: '#94A3B8', textTransform: 'uppercase', letterSpacing: '0.07em', margin: '0 0 12px' }}>Base rate (₦/month)</p>
           <div style={{ position: 'relative' }}>
-            <span style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', fontSize: '0.9375rem', fontWeight: 700, color: '#7C3AED' }}>₦</span>
+            <span style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', fontSize: '0.9375rem', fontWeight: 700, color: '#1B4F8A' }}>₦</span>
             <input
               type="number"
               value={card.baseRate}
               onChange={e => setCard(prev => prev ? ({ ...prev, baseRate: parseFloat(e.target.value) || 0 }) : prev)}
-              style={{ width: '100%', padding: '10px 12px 10px 28px', border: '1.5px solid #DDD6FE', borderRadius: 9, fontSize: '1.125rem', fontWeight: 700, fontFamily: 'monospace', color: '#0F172A', outline: 'none', boxSizing: 'border-box', background: '#FAFAFF' }}
-              onFocus={e => e.currentTarget.style.borderColor = '#7C3AED'}
-              onBlur={e => e.currentTarget.style.borderColor = '#DDD6FE'}
+              style={{ width: '100%', padding: '10px 12px 10px 28px', border: '1.5px solid #BFDBFE', borderRadius: 9, fontSize: '1.125rem', fontWeight: 700, fontFamily: 'monospace', color: '#0F172A', outline: 'none', boxSizing: 'border-box', background: '#FAFAFF' }}
+              onFocus={e => e.currentTarget.style.borderColor = '#1B4F8A'}
+              onBlur={e => e.currentTarget.style.borderColor = '#BFDBFE'}
             />
           </div>
           <p style={{ fontSize: '0.6875rem', color: '#94A3B8', margin: '6px 0 0' }}>
@@ -380,12 +381,12 @@ function RateCardTab({ boards, formatNaira, onSave }: { boards: Board[]; formatN
                     min={0} max={30} step={1}
                     value={Math.round(dur.discount * 100)}
                     onChange={e => updateDiscount(dur.months, parseFloat(e.target.value) / 100)}
-                    style={{ width: '100%', accentColor: '#7C3AED' }}
+                    style={{ width: '100%', accentColor: '#1B4F8A' }}
                   />
                 </div>
                 <span style={{
                   minWidth: 48, textAlign: 'right', fontSize: '0.8125rem', fontWeight: 700,
-                  color: dur.discount === 0 ? '#94A3B8' : '#7C3AED',
+                  color: dur.discount === 0 ? '#94A3B8' : '#1B4F8A',
                   fontFamily: 'monospace',
                 }}>
                   {dur.discount === 0 ? '—' : `-${Math.round(dur.discount * 100)}%`}
@@ -404,8 +405,8 @@ function RateCardTab({ boards, formatNaira, onSave }: { boards: Board[]; formatN
             <div
               key={season.id}
               style={{
-                background: previewSeason === season.id ? '#F5F3FF' : '#F8FAFC',
-                border: `1.5px solid ${previewSeason === season.id ? '#DDD6FE' : '#E8EDF2'}`,
+                background: previewSeason === season.id ? '#EFF6FF' : '#F8FAFC',
+                border: `1.5px solid ${previewSeason === season.id ? '#BFDBFE' : '#E8EDF2'}`,
                 borderRadius: 10, padding: '14px',
                 cursor: 'pointer', transition: 'all 0.15s',
               }}
@@ -414,7 +415,7 @@ function RateCardTab({ boards, formatNaira, onSave }: { boards: Board[]; formatN
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
                 <span style={{ fontSize: '1.125rem' }}>{season.emoji}</span>
                 {previewSeason === season.id && (
-                  <span style={{ fontSize: '0.5625rem', fontWeight: 700, color: '#7C3AED', background: '#EDE9FE', padding: '2px 6px', borderRadius: 999, textTransform: 'uppercase', letterSpacing: '0.04em' }}>Preview</span>
+                  <span style={{ fontSize: '0.5625rem', fontWeight: 700, color: '#1B4F8A', background: '#EDE9FE', padding: '2px 6px', borderRadius: 999, textTransform: 'uppercase', letterSpacing: '0.04em' }}>Preview</span>
                 )}
               </div>
               <p style={{ fontSize: '0.75rem', fontWeight: 600, color: '#374151', margin: '0 0 8px' }}>{season.label}</p>
@@ -426,7 +427,7 @@ function RateCardTab({ boards, formatNaira, onSave }: { boards: Board[]; formatN
                   onClick={e => e.stopPropagation()}
                   onChange={e => updateSeason(season.id, parseFloat(e.target.value) || 1)}
                   style={{ width: '60px', padding: '5px 8px', border: '1px solid #E2E8F0', borderRadius: 6, fontSize: '0.875rem', fontWeight: 700, fontFamily: 'monospace', color: '#0F172A', outline: 'none', textAlign: 'center' }}
-                  onFocus={e => { e.stopPropagation(); e.currentTarget.style.borderColor = '#7C3AED'; }}
+                  onFocus={e => { e.stopPropagation(); e.currentTarget.style.borderColor = '#1B4F8A'; }}
                   onBlur={e => e.currentTarget.style.borderColor = '#E2E8F0'}
                 />
                 <span style={{ fontSize: '0.75rem', color: '#94A3B8' }}>×</span>
@@ -458,7 +459,7 @@ function RateCardTab({ boards, formatNaira, onSave }: { boards: Board[]; formatN
                 onClick={() => setPreviewSeason(s.id)}
                 style={{
                   padding: '4px 10px', borderRadius: 6, fontSize: '0.6875rem', fontWeight: 600, border: 'none', cursor: 'pointer', fontFamily: 'inherit',
-                  background: previewSeason === s.id ? '#7C3AED' : 'rgba(255,255,255,0.08)',
+                  background: previewSeason === s.id ? '#1B4F8A' : 'rgba(255,255,255,0.08)',
                   color: previewSeason === s.id ? '#fff' : 'rgba(255,255,255,0.5)',
                 }}
               >
@@ -483,7 +484,7 @@ function RateCardTab({ boards, formatNaira, onSave }: { boards: Board[]; formatN
             const isActive = previewSeason === season.id;
             return (
               <>
-                <div key={season.id + '-label'} style={{ padding: '10px 12px', background: isActive ? 'rgba(124,58,237,0.2)' : 'rgba(255,255,255,0.02)', display: 'flex', alignItems: 'center', gap: 6 }}>
+                <div key={season.id + '-label'} style={{ padding: '10px 12px', background: isActive ? 'rgba(27,79,138,0.2)' : 'rgba(255,255,255,0.02)', display: 'flex', alignItems: 'center', gap: 6 }}>
                   <span style={{ fontSize: '0.875rem' }}>{season.emoji}</span>
                   <span style={{ fontSize: '0.75rem', fontWeight: isActive ? 700 : 500, color: isActive ? '#C4B5FD' : 'rgba(255,255,255,0.4)' }}>{season.label.split(' ')[0]}</span>
                   {season.multiplier !== 1 && (
@@ -495,7 +496,7 @@ function RateCardTab({ boards, formatNaira, onSave }: { boards: Board[]; formatN
                 {card.durations.map(dur => {
                   const rate = effectiveRate(season, dur);
                   return (
-                    <div key={season.id + '-' + dur.months} style={{ padding: '10px 12px', background: isActive ? 'rgba(124,58,237,0.12)' : 'rgba(255,255,255,0.02)', textAlign: 'center', borderLeft: '1px solid rgba(255,255,255,0.04)' }}>
+                    <div key={season.id + '-' + dur.months} style={{ padding: '10px 12px', background: isActive ? 'rgba(27,79,138,0.12)' : 'rgba(255,255,255,0.02)', textAlign: 'center', borderLeft: '1px solid rgba(255,255,255,0.04)' }}>
                       <p style={{ fontSize: '0.875rem', fontWeight: isActive ? 800 : 600, color: isActive ? '#E9D5FF' : 'rgba(255,255,255,0.55)', margin: 0, fontFamily: 'monospace', letterSpacing: '-0.01em' }}>
                         {formatNaira(rate)}
                       </p>
@@ -534,6 +535,7 @@ function OwnerContent() {
   const [reviewNote, setReviewNote] = useState('');
   const [reviewSaving, setReviewSaving] = useState(false);
   const searchParams = useSearchParams();
+  const router = useRouter();
 
   useEffect(() => {
     const tab = searchParams.get('tab');
@@ -632,7 +634,6 @@ function OwnerContent() {
   const [form, setForm] = useState<BoardForm>(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const { toast: showToast } = useToast();
-  const [copiedBoardId, setCopiedBoardId] = useState<string | null>(null);
   const [panelPhotos, setPanelPhotos] = useState<string[]>([]);
   const [photoUploading, setPhotoUploading] = useState(false);
 
@@ -698,12 +699,8 @@ function OwnerContent() {
   }
 
 
-  function openAdd() {
-    setEditingBoard(null);
-    setForm(EMPTY_FORM);
-    setPanelPhotos([]);
-    setShowPanel(true);
-  }
+  // One way to add a board: the same page the menu's Add boards button opens.
+  function openAdd() { router.push('/dashboard/owner/add-boards'); }
 
   function openEdit(board: Board) {
     setEditingBoard(board);
@@ -818,7 +815,7 @@ function OwnerContent() {
           </div>
           <p style={{ fontSize: '0.9375rem', fontWeight: 600, color: '#0F172A', margin: '0 0 6px' }}>Failed to load dashboard</p>
           <p style={{ fontSize: '0.8125rem', color: '#94A3B8', margin: '0 0 16px' }}>{fetchError}</p>
-          <button onClick={() => { setFetchError(null); setLoading(true); fetchData(); }} style={{ background: '#7C3AED', color: '#fff', border: 'none', padding: '9px 20px', borderRadius: 8, fontSize: '0.875rem', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Try again</button>
+          <button onClick={() => { setFetchError(null); setLoading(true); fetchData(); }} style={{ background: '#1B4F8A', color: '#fff', border: 'none', padding: '9px 20px', borderRadius: 8, fontSize: '0.875rem', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Try again</button>
         </div>
       </div>
     );
@@ -846,7 +843,7 @@ function OwnerContent() {
         <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
           <div style={{
             width: 46, height: 46, borderRadius: 13, flexShrink: 0,
-            background: 'linear-gradient(135deg, #7C3AED 0%, #8B5CF6 100%)',
+            background: 'linear-gradient(135deg, #1B4F8A 0%, #3A72B0 100%)',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
           }}>
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -858,7 +855,7 @@ function OwnerContent() {
               <h1 style={{ fontSize: '1.0625rem', fontWeight: 700, color: '#0F172A', margin: 0, letterSpacing: '-0.02em' }}>
                 My boards
               </h1>
-              <span style={{ fontSize: '0.625rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#7C3AED', background: '#F5F3FF', padding: '2px 8px', borderRadius: 999 }}>
+              <span style={{ fontSize: '0.625rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#1B4F8A', background: '#EFF6FF', padding: '2px 8px', borderRadius: 999 }}>
                 Owner Portal
               </span>
             </div>
@@ -870,7 +867,7 @@ function OwnerContent() {
         {/* Right: stats + action */}
         <div className="welcome-stats" style={{ display: 'flex', alignItems: 'center', gap: 24, flexShrink: 0 }}>
           <div className="welcome-num" style={{ textAlign: 'center' }}>
-            <p style={{ fontSize: '1.5rem', fontWeight: 800, color: '#7C3AED', fontFamily: 'monospace', margin: '0 0 2px', letterSpacing: '-0.03em' }}>{boards.length}</p>
+            <p style={{ fontSize: '1.5rem', fontWeight: 800, color: '#1B4F8A', fontFamily: 'monospace', margin: '0 0 2px', letterSpacing: '-0.03em' }}>{boards.length}</p>
             <p style={{ fontSize: '0.625rem', fontWeight: 600, color: '#94A3B8', margin: 0, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Total boards</p>
           </div>
           <div className="welcome-num" style={{ width: 1, height: 36, background: '#F1F5F9' }} />
@@ -888,7 +885,7 @@ function OwnerContent() {
             onClick={openAdd}
             style={{
               display: 'flex', alignItems: 'center', gap: 6,
-              background: '#7C3AED', color: '#fff', border: 'none',
+              background: '#1B4F8A', color: '#fff', border: 'none',
               padding: '9px 16px', borderRadius: 10,
               fontSize: '0.8125rem', fontWeight: 600,
               cursor: 'pointer', fontFamily: 'inherit', flexShrink: 0,
@@ -900,12 +897,12 @@ function OwnerContent() {
       </div>
 
       {/* ── Stat cards ── */}
-      <div className="resp-grid-4" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px', marginBottom: '1.75rem' }}>
-        <StatBlock label="Total Boards" value={String(boards.length)} bar="#7C3AED" sub="In your inventory" />
+      {!mvpTabs('owner') && <div className="resp-grid-4" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px', marginBottom: '1.75rem' }}>
+        <StatBlock label="Total Boards" value={String(boards.length)} bar="#1B4F8A" sub="In your inventory" />
         <StatBlock label="Booked" value={String(bookedCount)} bar="#10B981" sub={`${availableCount} available`} />
         <StatBlock label="Occupancy Rate" value={`${occupancyRate}%`} bar={occupancyRate >= 60 ? '#10B981' : '#F59E0B'} sub="Board utilisation" />
         <StatBlock label="Pending Actions" value={String(pendingBookings.length)} bar={pendingBookings.length > 0 ? '#F59E0B' : '#10B981'} sub="Awaiting your response" />
-      </div>
+      </div>}
 
       {/* ── Pending actions alert ── */}
       {pendingBookings.length > 0 && (
@@ -926,7 +923,7 @@ function OwnerContent() {
       )}
 
       {/* ── Tabs ── */}
-      <div className="resp-tabs" style={{ display: 'flex', gap: 4, background: '#F1F5F9', padding: 4, borderRadius: 10, width: 'fit-content', marginBottom: '1.25rem' }}>
+      <div className="resp-tabs" style={{ display: mvpTabs('owner')?.length === 1 ? 'none' : 'flex', gap: 4, background: '#F1F5F9', padding: 4, borderRadius: 10, width: 'fit-content', marginBottom: '1.25rem' }}>
         {[
           { key: 'boards',     label: `My Boards (${boards.length})`,       badge: 0 },
           { key: 'bookings',   label: `Bookings (${bookings.length})`,       badge: pendingBookings.length },
@@ -963,11 +960,11 @@ function OwnerContent() {
       {/* ── Boards tab ── */}
       {activeTab === 'boards' && <OwnerApprovalNotice />}
       {activeTab === 'boards' && (
-        <div className="table-scroll" style={{ background: '#fff', border: '1px solid #E8EDF2', borderRadius: '12px', overflow: 'hidden' }}>
+        <div style={boards.length === 0 ? { background: '#fff', border: '1px solid #E8EDF2', borderRadius: '12px' } : undefined}>
           {boards.length === 0 ? (
             <div style={{ padding: '5rem 2rem', textAlign: 'center' }}>
-              <div style={{ width: 52, height: 52, background: '#F5F3FF', borderRadius: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px' }}>
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#7C3AED" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+              <div style={{ width: 52, height: 52, background: '#EFF6FF', borderRadius: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px' }}>
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1B4F8A" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
                   <rect x="3" y="3" width="18" height="12" rx="2"/><line x1="8" y1="15" x2="8" y2="21"/><line x1="16" y1="15" x2="16" y2="21"/><line x1="5" y1="21" x2="19" y2="21"/>
                 </svg>
               </div>
@@ -977,97 +974,13 @@ function OwnerContent() {
               </p>
               <button
                 onClick={openAdd}
-                style={{ background: '#7C3AED', color: '#fff', border: 'none', padding: '10px 22px', borderRadius: '8px', fontSize: '0.875rem', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}
+                style={{ background: '#1B4F8A', color: '#fff', border: 'none', padding: '10px 22px', borderRadius: '8px', fontSize: '0.875rem', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}
               >
                 + List your first board
               </button>
             </div>
           ) : (
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-              <thead>
-                <tr style={{ background: '#F8FAFC' }}>
-                  {['Board', 'Location', 'Format', 'Dimensions', 'Asking rate', 'Status', ''].map(h => (
-                    <th key={h} style={{ padding: '10px 16px', fontSize: '0.6875rem', fontWeight: 700, color: '#94A3B8', textTransform: 'uppercase', letterSpacing: '0.07em', textAlign: 'left', borderBottom: '1px solid #F1F5F9', whiteSpace: 'nowrap' }}>{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {boards.map((board, i) => (
-                  <tr
-                    key={board.id}
-                    className="row-hover fade"
-                    style={{ borderBottom: i < boards.length - 1 ? '1px solid #F8FAFC' : 'none', transition: 'background 0.1s', animationDelay: `${i * 0.04}s`, background: '#fff' }}
-                  >
-                    <td style={{ padding: '13px 16px' }}>
-                      <p style={{ fontSize: '0.875rem', fontWeight: 600, color: '#0F172A', margin: '0 0 2px' }}>{board.name}</p>
-                      {board.address && (
-                        <p style={{ fontSize: '0.6875rem', color: '#94A3B8', margin: 0, maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{board.address}</p>
-                      )}
-                    </td>
-                    <td style={{ padding: '13px 16px', fontSize: '0.8125rem', color: '#475569', whiteSpace: 'nowrap' }}>
-                      {[board.area, board.city, board.state].filter(Boolean).join(', ') || '—'}
-                    </td>
-                    <td style={{ padding: '13px 16px' }}>
-                      <span style={{ fontSize: '0.6875rem', fontWeight: 600, color: '#475569', background: '#F1F5F9', padding: '2px 7px', borderRadius: '4px' }}>
-                        {FORMAT_LABELS[board.format] || board.format || '—'}
-                      </span>
-                    </td>
-                    <td style={{ padding: '13px 16px', fontSize: '0.75rem', color: '#64748B', whiteSpace: 'nowrap' }}>
-                      {board.width && board.height ? `${board.width}m × ${board.height}m` : '—'}
-                    </td>
-                    <td style={{ padding: '13px 16px', fontSize: '0.875rem', fontWeight: 700, color: '#0F172A', fontFamily: 'monospace', whiteSpace: 'nowrap' }}>
-                      {board.asking_rate
-                        ? <>{formatNaira(board.asking_rate)}<span style={{ fontSize: '0.6875rem', fontWeight: 400, color: '#94A3B8' }}>/mo</span></>
-                        : <span style={{ fontSize: '0.75rem', fontWeight: 500, color: '#94A3B8', fontFamily: 'inherit' }}>Request quote</span>}
-                    </td>
-                    <td style={{ padding: '13px 16px' }}>
-                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4 }}>
-                        <BoardStatusPill status={board.status} />
-                        <VerificationBadge status={board.verification_status} small />
-                      </div>
-                    </td>
-                    <td style={{ padding: '13px 16px' }}>
-                      <div className="row-actions" style={{ display: 'flex', gap: 4 }}>
-                        <button
-                          onClick={() => {
-                            const url = `${window.location.origin}/boards/${board.id}`;
-                            navigator.clipboard.writeText(url).then(() => {
-                              setCopiedBoardId(board.id);
-                              setTimeout(() => setCopiedBoardId(null), 2000);
-                            });
-                          }}
-                          title="Copy shareable link"
-                          style={{ background: copiedBoardId === board.id ? '#ECFDF5' : '#F1F5F9', border: 'none', cursor: 'pointer', padding: '5px 8px', borderRadius: '6px', fontSize: '0.6875rem', fontWeight: 600, color: copiedBoardId === board.id ? '#065F46' : '#475569', fontFamily: 'inherit', transition: 'all 0.2s' }}
-                        >
-                          {copiedBoardId === board.id ? '✓ Copied' : 'Share'}
-                        </button>
-                        <button
-                          onClick={() => openEdit(board)}
-                          title="Edit board"
-                          style={{ background: '#F1F5F9', border: 'none', cursor: 'pointer', padding: '5px 8px', borderRadius: '6px', fontSize: '0.6875rem', fontWeight: 600, color: '#475569', fontFamily: 'inherit' }}
-                        >
-                          Edit
-                        </button>
-                        {(board.status === 'available' || board.status === 'unavailable') && (
-                          <button
-                            onClick={() => toggleBoardStatus(board)}
-                            title={board.status === 'available' ? 'Mark as unavailable' : 'Mark as available'}
-                            style={{
-                              background: board.status === 'available' ? '#FFFBEB' : '#ECFDF5',
-                              color: board.status === 'available' ? '#92400E' : '#065F46',
-                              border: 'none', cursor: 'pointer', padding: '5px 8px',
-                              borderRadius: '6px', fontSize: '0.6875rem', fontWeight: 600, fontFamily: 'inherit',
-                            }}
-                          >
-                            {board.status === 'available' ? 'Unavailable' : 'Available'}
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <OwnerBoards boards={boards} formatNaira={formatNaira} onEdit={openEdit} onToggleStatus={toggleBoardStatus} />
           )}
         </div>
       )}
@@ -1220,8 +1133,8 @@ function OwnerContent() {
         <div style={{ background: '#fff', border: '1px solid #E8EDF2', borderRadius: '12px', overflow: 'hidden' }}>
           {messages.length === 0 ? (
             <div style={{ padding: '5rem 2rem', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-              <div style={{ width: 52, height: 52, background: '#F5F3FF', borderRadius: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 16 }}>
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#7C3AED" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+              <div style={{ width: 52, height: 52, background: '#EFF6FF', borderRadius: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 16 }}>
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1B4F8A" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
               </div>
               <p style={{ fontSize: '0.9375rem', fontWeight: 600, color: '#0F172A', margin: '0 0 6px' }}>No messages yet</p>
               <p style={{ fontSize: '0.8125rem', color: '#94A3B8', margin: 0 }}>Offer negotiations and messages from agencies will appear here</p>
@@ -1229,7 +1142,7 @@ function OwnerContent() {
           ) : messages.map((msg, i) => {
             const tc: Record<string, { bg: string; border: string; label: string; labelColor: string }> = {
               offer:         { bg: '#EFF6FF', border: '#BFDBFE', label: '💰 Offer',         labelColor: '#1E3A8A' },
-              counter_offer: { bg: '#F5F3FF', border: '#DDD6FE', label: '🔄 Counter offer', labelColor: '#3730A3' },
+              counter_offer: { bg: '#EFF6FF', border: '#BFDBFE', label: '🔄 Counter offer', labelColor: '#3730A3' },
               accepted:      { bg: '#ECFDF5', border: '#A7F3D0', label: '✅ Accepted',       labelColor: '#065F46' },
               declined:      { bg: '#FEF2F2', border: '#FECACA', label: '❌ Declined',       labelColor: '#7F1D1D' },
               message:       { bg: '#fff',    border: '#F1F5F9', label: '',                 labelColor: '' },
@@ -1278,7 +1191,7 @@ function OwnerContent() {
         }
 
         const STATUS_COLOR: Record<string, string> = {
-          live: '#10B981', agreed: '#8B5CF6', signed: '#8B5CF6',
+          live: '#10B981', agreed: '#3A72B0', signed: '#3A72B0',
           pending: '#F59E0B', negotiating: '#3B82F6', completed: '#94A3B8',
         };
 
@@ -1305,7 +1218,7 @@ function OwnerContent() {
                 <div style={{ display: 'flex', gap: 12 }}>
                   {[
                     { color: '#10B981', label: 'Live' },
-                    { color: '#8B5CF6', label: 'Agreed/Signed' },
+                    { color: '#3A72B0', label: 'Agreed/Signed' },
                     { color: '#F59E0B', label: 'Pending' },
                     { color: '#3B82F6', label: 'Negotiating' },
                   ].map(l => (
@@ -1447,7 +1360,7 @@ function OwnerContent() {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12, marginBottom: '1.5rem' }}>
               {[
                 { label: 'Monthly Revenue', value: formatNaira(monthlyEarnings), color: '#10B981', sub: `${activeBookings.length} active booking${activeBookings.length !== 1 ? 's' : ''}` },
-                { label: 'Total Portfolio Value', value: formatNaira(totalValue), color: '#7C3AED', sub: 'Across all agreed bookings' },
+                { label: 'Total Portfolio Value', value: formatNaira(totalValue), color: '#1B4F8A', sub: 'Across all agreed bookings' },
                 { label: 'Avg Rate / Board', value: formatNaira(avgRate), color: '#1B4F8A', sub: 'Per month (agreed only)' },
               ].map(card => (
                 <div key={card.label} style={{ background: '#fff', border: '1px solid #E8EDF2', borderRadius: 12, padding: '18px 20px' }}>
@@ -1487,7 +1400,7 @@ function OwnerContent() {
                     </div>
                   </div>
                   <div style={{ height: 6, background: '#F1F5F9', borderRadius: 999, overflow: 'hidden' }}>
-                    <div style={{ height: '100%', borderRadius: 999, background: '#7C3AED', width: `${Math.round((board.total / maxTotal) * 100)}%`, transition: 'width 0.6s ease' }} />
+                    <div style={{ height: '100%', borderRadius: 999, background: '#1B4F8A', width: `${Math.round((board.total / maxTotal) * 100)}%`, transition: 'width 0.6s ease' }} />
                   </div>
                   <p style={{ fontSize: '0.6875rem', color: '#94A3B8', margin: '4px 0 0' }}>{board.count} booking{board.count !== 1 ? 's' : ''}</p>
                 </div>
@@ -1548,7 +1461,7 @@ function OwnerContent() {
                   <tfoot>
                     <tr style={{ background: '#F8FAFC', borderTop: '2px solid #E8EDF2' }}>
                       <td colSpan={4} style={{ padding: '12px 16px', fontSize: '0.8125rem', fontWeight: 700, color: '#0F172A' }}>Total portfolio value</td>
-                      <td colSpan={3} style={{ padding: '12px 16px', fontFamily: 'monospace', fontSize: '1rem', fontWeight: 800, color: '#7C3AED' }}>{formatNaira(totalValue)}</td>
+                      <td colSpan={3} style={{ padding: '12px 16px', fontFamily: 'monospace', fontSize: '1rem', fontWeight: 800, color: '#1B4F8A' }}>{formatNaira(totalValue)}</td>
                     </tr>
                   </tfoot>
                 </table>
@@ -1598,7 +1511,7 @@ function OwnerContent() {
         const pipeline = [
           { label: 'Pending',     status: ['pending'],           color: '#F59E0B', bg: '#FFFBEB' },
           { label: 'Negotiating', status: ['negotiating'],        color: '#3B82F6', bg: '#EFF6FF' },
-          { label: 'Agreed',      status: ['agreed','signed'],    color: '#7C3AED', bg: '#F5F3FF' },
+          { label: 'Agreed',      status: ['agreed','signed'],    color: '#1B4F8A', bg: '#EFF6FF' },
           { label: 'Live',        status: ['live'],               color: '#10B981', bg: '#ECFDF5' },
           { label: 'Completed',   status: ['completed'],          color: '#1B4F8A', bg: '#EFF6FF' },
         ].map(stage => ({
@@ -1623,17 +1536,17 @@ function OwnerContent() {
                   const isCurrentMonth = m.year === now.getFullYear() && m.month === now.getMonth();
                   return (
                     <div key={i} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
-                      <p style={{ fontSize: '0.5625rem', fontWeight: 700, color: m.total > 0 ? '#7C3AED' : '#E2E8F0', margin: 0, fontFamily: 'monospace', whiteSpace: 'nowrap' }}>
+                      <p style={{ fontSize: '0.5625rem', fontWeight: 700, color: m.total > 0 ? '#1B4F8A' : '#E2E8F0', margin: 0, fontFamily: 'monospace', whiteSpace: 'nowrap' }}>
                         {m.total > 0 ? (m.total >= 1_000_000 ? '₦'+(m.total/1_000_000).toFixed(1)+'M' : '₦'+(m.total/1000).toFixed(0)+'K') : '—'}
                       </p>
                       <div style={{ width: '100%', position: 'relative', height: 80, display: 'flex', alignItems: 'flex-end' }}>
                         <div style={{
                           width: '100%', height: `${pct}%`, borderRadius: '4px 4px 0 0',
-                          background: m.total > 0 ? (isCurrentMonth ? '#7C3AED' : 'rgba(124,58,237,0.35)') : '#F1F5F9',
+                          background: m.total > 0 ? (isCurrentMonth ? '#1B4F8A' : 'rgba(27,79,138,0.35)') : '#F1F5F9',
                           transition: 'height 0.6s ease',
                         }} />
                       </div>
-                      <p style={{ fontSize: '0.625rem', color: isCurrentMonth ? '#7C3AED' : '#94A3B8', fontWeight: isCurrentMonth ? 700 : 400, margin: 0 }}>{m.label}</p>
+                      <p style={{ fontSize: '0.625rem', color: isCurrentMonth ? '#1B4F8A' : '#94A3B8', fontWeight: isCurrentMonth ? 700 : 400, margin: 0 }}>{m.label}</p>
                     </div>
                   );
                 })}
@@ -1707,7 +1620,7 @@ function OwnerContent() {
                         <td style={{ padding: '12px 16px', fontFamily: 'monospace', fontSize: '0.875rem', color: row.pendingValue > 0 ? '#F59E0B' : '#CBD5E1', fontWeight: row.pendingValue > 0 ? 700 : 400 }}>
                           {row.pendingValue > 0 ? formatNaira(row.pendingValue) : '—'}
                         </td>
-                        <td style={{ padding: '12px 16px', fontFamily: 'monospace', fontSize: '0.875rem', fontWeight: 700, color: row.totalEarned > 0 ? '#7C3AED' : '#CBD5E1' }}>
+                        <td style={{ padding: '12px 16px', fontFamily: 'monospace', fontSize: '0.875rem', fontWeight: 700, color: row.totalEarned > 0 ? '#1B4F8A' : '#CBD5E1' }}>
                           {row.totalEarned > 0 ? formatNaira(row.totalEarned) : '—'}
                         </td>
                       </tr>
@@ -1717,7 +1630,7 @@ function OwnerContent() {
                     <tfoot>
                       <tr style={{ background: '#F8FAFC', borderTop: '2px solid #E8EDF2' }}>
                         <td colSpan={4} style={{ padding: '12px 16px', fontSize: '0.8125rem', fontWeight: 700, color: '#0F172A' }}>Total earned (all boards)</td>
-                        <td style={{ padding: '12px 16px', fontFamily: 'monospace', fontSize: '1rem', fontWeight: 800, color: '#7C3AED' }}>
+                        <td style={{ padding: '12px 16px', fontFamily: 'monospace', fontSize: '1rem', fontWeight: 800, color: '#1B4F8A' }}>
                           {formatNaira(boardUtil.reduce((s, r) => s + r.totalEarned, 0))}
                         </td>
                       </tr>
@@ -1731,10 +1644,11 @@ function OwnerContent() {
       })()}
 
       {/* ── Add / Edit board slide-in panel ── */}
-      {showPanel && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'flex', justifyContent: 'flex-end' }}>
+      {/* On the page body, so the phone's top and bottom bars can't cover it. */}
+      {showPanel && createPortal((
+        <div style={{ position: 'fixed', inset: 0, zIndex: 1200, display: 'flex', justifyContent: 'flex-end' }}>
           <div style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.4)' }} onClick={() => setShowPanel(false)} />
-          <div style={{ position: 'relative', width: 520, background: '#fff', height: '100%', boxShadow: '-8px 0 32px rgba(0,0,0,0.12)', display: 'flex', flexDirection: 'column', fontFamily: 'inherit', overflowY: 'auto' }}>
+          <div style={{ position: 'relative', width: 520, background: '#fff', height: '100%', boxShadow: '-8px 0 32px rgba(0,0,0,0.12)', display: 'flex', flexDirection: 'column', fontFamily: "'Inter', -apple-system, sans-serif", overflowY: 'auto' }}>
 
             {/* Panel header */}
             <div style={{ padding: '20px 24px', borderBottom: '1px solid #F1F5F9', display: 'flex', alignItems: 'center', justifyContent: 'space-between', position: 'sticky', top: 0, background: '#fff', zIndex: 1 }}>
@@ -1746,7 +1660,7 @@ function OwnerContent() {
                   {editingBoard ? 'Update your board details' : 'Add a board to make it bookable by agencies'}
                 </p>
               </div>
-              <button onClick={() => setShowPanel(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#94A3B8', fontSize: '1.125rem', display: 'flex', padding: 4 }}>✕</button>
+              <button type="button" aria-label="Close" onClick={() => setShowPanel(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#64748B', fontSize: '1.125rem', display: 'flex', padding: 12 }}>✕</button>
             </div>
 
             {/* Form */}
@@ -1834,7 +1748,7 @@ function OwnerContent() {
               </div>
 
               {form.asking_rate && (
-                <div style={{ background: '#F5F3FF', borderRadius: 7, padding: '8px 12px', marginBottom: 14 }}>
+                <div style={{ background: '#EFF6FF', borderRadius: 7, padding: '8px 12px', marginBottom: 14 }}>
                   <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#3730A3' }}>
                     Asking rate: {formatNaira(parseFloat(form.asking_rate))}/month
                     {form.width && form.height ? ` · ${form.width}m × ${form.height}m` : ''}
@@ -1847,7 +1761,7 @@ function OwnerContent() {
                   type="checkbox" id="illuminated"
                   checked={form.illuminated}
                   onChange={e => setForm(f => ({ ...f, illuminated: e.target.checked }))}
-                  style={{ width: 14, height: 14, cursor: 'pointer', accentColor: '#7C3AED' }}
+                  style={{ width: 14, height: 14, cursor: 'pointer', accentColor: '#1B4F8A' }}
                 />
                 <label htmlFor="illuminated" style={{ fontSize: '0.875rem', color: '#374151', cursor: 'pointer' }}>
                   Illuminated (backlit / LED)
@@ -1896,7 +1810,7 @@ function OwnerContent() {
                 {/* Upload button */}
                 {panelPhotos.length < 6 && (
                   <label style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '9px 14px', background: '#F8FAFC', border: '1.5px dashed #CBD5E1', borderRadius: 8, cursor: photoUploading ? 'not-allowed' : 'pointer', transition: 'border-color 0.15s' }}
-                    onMouseEnter={e => { if (!photoUploading) (e.currentTarget as HTMLElement).style.borderColor = '#7C3AED'; }}
+                    onMouseEnter={e => { if (!photoUploading) (e.currentTarget as HTMLElement).style.borderColor = '#1B4F8A'; }}
                     onMouseLeave={e => { (e.currentTarget as HTMLElement).style.borderColor = '#CBD5E1'; }}>
                     <input
                       type="file"
@@ -1923,8 +1837,8 @@ function OwnerContent() {
                       }}
                     />
                     {photoUploading
-                      ? <><div style={{ width: 13, height: 13, border: '2px solid #E2E8F0', borderTopColor: '#7C3AED', borderRadius: '50%', animation: 'spin 0.7s linear infinite', flexShrink: 0 }} /><span style={{ fontSize: '0.8125rem', color: '#64748B' }}>Uploading…</span></>
-                      : <><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#7C3AED" strokeWidth="2.5" strokeLinecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg><span style={{ fontSize: '0.8125rem', color: '#64748B' }}>Add photos <span style={{ color: '#94A3B8' }}>({6 - panelPhotos.length} remaining)</span></span></>
+                      ? <><div style={{ width: 13, height: 13, border: '2px solid #E2E8F0', borderTopColor: '#1B4F8A', borderRadius: '50%', animation: 'spin 0.7s linear infinite', flexShrink: 0 }} /><span style={{ fontSize: '0.8125rem', color: '#64748B' }}>Uploading…</span></>
+                      : <><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#1B4F8A" strokeWidth="2.5" strokeLinecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg><span style={{ fontSize: '0.8125rem', color: '#64748B' }}>Add photos <span style={{ color: '#94A3B8' }}>({6 - panelPhotos.length} remaining)</span></span></>
                     }
                   </label>
                 )}
@@ -1935,7 +1849,7 @@ function OwnerContent() {
                 disabled={saving || !form.name || !form.city}
                 style={{
                   width: '100%', padding: '12px',
-                  background: saving || !form.name || !form.city ? '#94A3B8' : '#7C3AED',
+                  background: saving || !form.name || !form.city ? '#94A3B8' : '#1B4F8A',
                   color: '#fff', border: 'none', borderRadius: '8px',
                   fontSize: '0.875rem', fontWeight: 600,
                   cursor: saving || !form.name || !form.city ? 'not-allowed' : 'pointer',
@@ -1947,7 +1861,7 @@ function OwnerContent() {
             </div>
           </div>
         </div>
-      )}
+      ), document.body)}
 
       {/* Print status panel */}
       {printPanelFor && (
@@ -2106,7 +2020,7 @@ function OwnerContent() {
             {[
               { status: 'draft', label: 'Draft', bg: '#F1F5F9', color: '#475569' },
               { status: 'sent', label: 'Sent to Agency', bg: '#EFF6FF', color: '#1D4ED8' },
-              { status: 'acknowledged', label: 'Compiled by Agency', bg: '#F5F3FF', color: '#3730A3' },
+              { status: 'acknowledged', label: 'Compiled by Agency', bg: '#EFF6FF', color: '#3730A3' },
               { status: 'paid', label: 'Paid', bg: '#ECFDF5', color: '#065F46' },
             ].map(s => (
               <span key={s.status} style={{ fontSize: '0.6875rem', fontWeight: 600, background: s.bg, color: s.color, padding: '3px 10px', borderRadius: 999 }}>{s.label}: {ownerInvoices.filter(i => i.status === s.status).length}</span>
@@ -2135,7 +2049,7 @@ function OwnerContent() {
                     const sc: Record<string, { bg: string; color: string; label: string }> = {
                       draft:        { bg: '#F1F5F9', color: '#475569', label: 'Draft' },
                       sent:         { bg: '#EFF6FF', color: '#1D4ED8', label: 'Sent' },
-                      acknowledged: { bg: '#F5F3FF', color: '#3730A3', label: 'Compiled' },
+                      acknowledged: { bg: '#EFF6FF', color: '#3730A3', label: 'Compiled' },
                       paid:         { bg: '#ECFDF5', color: '#065F46', label: 'Paid' },
                       overdue:      { bg: '#FEF2F2', color: '#991B1B', label: 'Overdue' },
                     };
@@ -2144,7 +2058,7 @@ function OwnerContent() {
                       <tr key={inv.id} style={{ borderBottom: i < ownerInvoices.length - 1 ? '1px solid #F8FAFC' : 'none' }}>
                         <td style={{ padding: '12px 14px' }}>
                           <a href={`/dashboard/owner/invoices/${inv.id}`} style={{ fontSize: '0.8125rem', fontWeight: 700, color: '#1B4F8A', fontFamily: 'monospace', textDecoration: 'none' }}>{inv.invoice_number}</a>
-                          {inv.compiled_invoice_id && <span style={{ display: 'block', fontSize: '0.625rem', color: '#8B5CF6', fontWeight: 600, marginTop: 2 }}>↗ Compiled into client invoice</span>}
+                          {inv.compiled_invoice_id && <span style={{ display: 'block', fontSize: '0.625rem', color: '#3A72B0', fontWeight: 600, marginTop: 2 }}>↗ Compiled into client invoice</span>}
                         </td>
                         <td style={{ padding: '12px 14px' }}>
                           <p style={{ fontSize: '0.8125rem', fontWeight: 600, color: '#0F172A', margin: 0 }}>{inv.client_name}</p>
@@ -2174,7 +2088,7 @@ function OwnerContent() {
                               </button>
                             )}
                             {inv.status === 'acknowledged' && (
-                              <a href={`/invoice/${inv.compiled_invoice_id}`} target="_blank" style={{ fontSize: '0.75rem', fontWeight: 600, color: '#8B5CF6', textDecoration: 'none' }}>Client invoice →</a>
+                              <a href={`/invoice/${inv.compiled_invoice_id}`} target="_blank" style={{ fontSize: '0.75rem', fontWeight: 600, color: '#3A72B0', textDecoration: 'none' }}>Client invoice →</a>
                             )}
                             {inv.status === 'paid' && (
                               <span style={{ fontSize: '0.75rem', color: '#10B981', fontWeight: 600 }}>✓ Paid</span>

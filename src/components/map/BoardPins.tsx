@@ -18,6 +18,8 @@ type Props = {
   onStackClick?: (ids: string[], lngLat: [number, number]) => void;
   /** false: coloured dots at every zoom instead of price pills. */
   prices?: boolean;
+  /** How close boards get before they group. Wider when pins show photos. */
+  clusterRadius?: number;
 };
 
 /** Zoomed in this far, pins show their price; further out they are dots. */
@@ -61,7 +63,7 @@ function pillImage(fill: string, stroke: string) {
   };
 }
 
-export default function BoardPins({ sourceId, pins, activeIds, onPinClick, onPinHover, onStackClick, prices = true }: Props) {
+export default function BoardPins({ sourceId, pins, activeIds, onPinClick, onPinHover, onStackClick, prices = true, clusterRadius = 44 }: Props) {
   const { current: mapRef } = useMap();
   const ids = {
     cluster: `${sourceId}-clusters`, count: `${sourceId}-count`,
@@ -165,7 +167,7 @@ export default function BoardPins({ sourceId, pins, activeIds, onPinClick, onPin
 
   return (
     <>
-    <Source id={sourceId} type="geojson" data={geojson} cluster clusterMaxZoom={CLUSTER_MAX_ZOOM} clusterRadius={44}>
+    <Source id={sourceId} type="geojson" data={geojson} cluster clusterMaxZoom={CLUSTER_MAX_ZOOM} clusterRadius={clusterRadius}>
       <Layer
         id={ids.cluster}
         type="circle"

@@ -123,7 +123,7 @@ export default function LocationSearch({ city, onPick }: { city?: string; onPick
 
   return (
     <div data-location-search style={{ position: 'relative' }}>
-      <div style={{ display: 'flex', alignItems: 'center', border: `1px solid ${focused ? '#7C3AED' : '#E2E8F0'}`, borderRadius: 8, background: '#fff', transition: 'border-color 0.15s' }}>
+      <div style={{ display: 'flex', alignItems: 'center', border: `1px solid ${focused ? '#1B4F8A' : '#E2E8F0'}`, borderRadius: 8, background: '#fff', transition: 'border-color 0.15s' }}>
         <svg style={{ marginLeft: 12, flexShrink: 0 }} width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" strokeWidth="2.5" strokeLinecap="round">
           <circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" />
         </svg>
@@ -138,7 +138,7 @@ export default function LocationSearch({ city, onPick }: { city?: string; onPick
           autoComplete="off"
           style={{ flex: 1, padding: '10px 10px', border: 'none', outline: 'none', fontSize: '0.9375rem', fontFamily: 'inherit', color: '#0F172A', background: 'transparent', minWidth: 0 }}
         />
-        {searching && <div style={{ marginRight: 12, width: 14, height: 14, border: '2px solid #E2E8F0', borderTopColor: '#7C3AED', borderRadius: '50%', animation: 'spin 0.7s linear infinite', flexShrink: 0 }} />}
+        {searching && <div style={{ marginRight: 12, width: 14, height: 14, border: '2px solid #E2E8F0', borderTopColor: '#1B4F8A', borderRadius: '50%', animation: 'spin 0.7s linear infinite', flexShrink: 0 }} />}
         {query && !searching && (
           <button type="button" onClick={() => { setQuery(''); setPlaces([]); setNote(''); }} aria-label="Clear search"
             style={{ marginRight: 6, background: 'none', border: 'none', color: '#94A3B8', cursor: 'pointer', padding: '4px 6px', fontSize: 14, lineHeight: 1 }}>✕</button>
@@ -154,10 +154,10 @@ export default function LocationSearch({ city, onPick }: { city?: string; onPick
           ) : options.map((o, i) => (
             <button key={i} type="button" role="option" aria-selected={i === active}
               onMouseDown={e => e.preventDefault()} onClick={() => choose(o)} onMouseEnter={() => setActive(i)}
-              style={{ display: 'flex', alignItems: 'flex-start', gap: 10, width: '100%', padding: '10px 14px', background: i === active ? '#F5F3FF' : '#fff', border: 'none', borderBottom: i < options.length - 1 ? '1px solid #F1F5F9' : 'none', cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit' }}>
+              style={{ display: 'flex', alignItems: 'flex-start', gap: 10, width: '100%', padding: '10px 14px', background: i === active ? '#EFF6FF' : '#fff', border: 'none', borderBottom: i < options.length - 1 ? '1px solid #F1F5F9' : 'none', cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit' }}>
               {o.kind === 'coords' ? (
                 <>
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#7C3AED" strokeWidth="2.5" strokeLinecap="round" style={{ flexShrink: 0, marginTop: 2 }}>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#1B4F8A" strokeWidth="2.5" strokeLinecap="round" style={{ flexShrink: 0, marginTop: 2 }}>
                     <circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
                   </svg>
                   <span style={{ minWidth: 0 }}>
@@ -167,7 +167,7 @@ export default function LocationSearch({ city, onPick }: { city?: string; onPick
                 </>
               ) : (
                 <>
-                  <svg width="11" height="14" viewBox="0 0 24 36" fill="#7C3AED" style={{ flexShrink: 0, marginTop: 2 }}>
+                  <svg width="11" height="14" viewBox="0 0 24 36" fill="#1B4F8A" style={{ flexShrink: 0, marginTop: 2 }}>
                     <path d="M12 0C5.373 0 0 5.373 0 12c0 9 12 24 12 24s12-15 12-24C24 5.373 18.627 0 12 0z" />
                   </svg>
                   <span style={{ minWidth: 0 }}>

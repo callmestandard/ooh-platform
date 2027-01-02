@@ -43,7 +43,7 @@ export default function LocationPinPicker({ lat, lng, city, onChange, onClear }:
 
   return (
     <div>
-      <div style={{ height: 280, width: '100%', borderRadius: 10, border: '1px solid #E2E8F0', overflow: 'hidden', cursor: hasPin ? 'default' : 'crosshair' }}>
+      <div style={{ height: 340, width: '100%', borderRadius: 10, border: '1px solid #E2E8F0', overflow: 'hidden', cursor: hasPin ? 'default' : 'crosshair' }}>
         <OOHMap
           ref={mapRef}
           initialViewState={{ longitude: initialCenter[0], latitude: initialCenter[1], zoom: initialZoom }}
@@ -53,7 +53,7 @@ export default function LocationPinPicker({ lat, lng, city, onChange, onClear }:
         >
           {hasPin && (
             <Marker longitude={lng as number} latitude={lat as number} anchor="bottom" draggable onDragEnd={handleDragEnd}>
-              <div style={{ width: 28, height: 28, background: '#7C3AED', border: '3px solid #fff', borderRadius: '50% 50% 50% 0', transform: 'rotate(-45deg)', boxShadow: '0 3px 10px rgba(124,58,237,0.45)' }} />
+              <div style={{ width: 28, height: 28, background: '#1B4F8A', border: '3px solid #fff', borderRadius: '50% 50% 50% 0', transform: 'rotate(-45deg)', boxShadow: '0 3px 10px rgba(27,79,138,0.45)' }} />
             </Marker>
           )}
         </OOHMap>

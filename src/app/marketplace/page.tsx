@@ -109,7 +109,7 @@ const QUICK_CITY_STATE: Record<string, string> = { Abuja: 'FCT', 'Port Harcourt'
 const DIGITAL_FORMATS = ['digital', 'led'];
 
 const VERIFICATION_FILTERS = [
-  { value: 'all',              label: 'Any verification' },
+  { value: 'all',              label: 'Verification' },
   { value: 'any_verified',     label: 'Verified or partner' },
   { value: 'partner_verified', label: 'Partner verified' },
   { value: 'verified',         label: 'Verified' },
@@ -253,6 +253,11 @@ function StatusBadge({ status }: { status: string }) {
 function BoardModal({ board, onClose, onRequestQuote, intel }: { board: Board; onClose: () => void; onRequestQuote: () => void; intel?: BoardIntel | null }) {
   const around = intelSummary(intel);
   const facing = facingText(board);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [onClose]);
   return (
     <div
       style={{
@@ -265,8 +270,8 @@ function BoardModal({ board, onClose, onRequestQuote, intel }: { board: Board; o
       <div style={{
         background: '#fff', borderRadius: 20, width: '100%', maxWidth: 560,
         boxShadow: '0 24px 60px rgba(0,0,0,0.18)',
-        overflow: 'hidden', animation: 'modalIn 0.24s cubic-bezier(.23,1,.32,1)', position: 'relative',
-      }}>
+        maxHeight: 'calc(100dvh - 48px)', overflowY: 'auto', overscrollBehavior: 'contain', animation: 'modalIn 0.24s cubic-bezier(.23,1,.32,1)', position: 'relative',
+      }} role="dialog" aria-modal="true" aria-label={displayName(board.name)}>
         {/* Photo / Mockup header */}
         <span style={{ position: 'absolute', top: 14, left: 14, zIndex: 2 }}>
           <SaveButton boardId={board.id} name={board.name} />
@@ -292,7 +297,7 @@ function BoardModal({ board, onClose, onRequestQuote, intel }: { board: Board; o
               </h2>
               <p style={{ fontSize: '0.8125rem', color: '#64748B', margin: 0 }}>{locationText(board)}</p>
             </div>
-            <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#94A3B8', padding: 4, marginTop: -4 }}>
+            <button type="button" aria-label="Close" onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#94A3B8', padding: 4, marginTop: -4 }}>
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
               </svg>
@@ -505,7 +510,8 @@ function MarketplaceContent() {
         if (![b.name, b.address, b.city, b.area].some(t => (t ?? '').toLowerCase().includes(q))) return false;
       }
       return true;
-    });
+    // Boards you can see come first; the order within each group is unchanged.
+    }).sort((a, b) => Number(!!b.photo_urls?.[0]) - Number(!!a.photo_urls?.[0]));
   }, [boards, statusFilter, stateFilter, areaFilter, formatFilter, kindFilter, verifyFilter, priceMax, search, nearFilter, intel]);
 
   // States come from the listings themselves, busiest first.
@@ -542,13 +548,13 @@ function MarketplaceContent() {
   const explorerBoards: ExplorerBoard[] = useMemo(() => filtered.map(b => {
     const priced = hasPrice(b);
     return {
-      id: b.id, name: displayName(b.name), area: b.area, city: b.city, format: b.format, photo_urls: b.photo_urls,
+      id: b.id, name: displayName(b.name), area: b.area ? displayName(b.area) : null, city: b.city, format: b.format, photo_urls: b.photo_urls,
       verification_status: b.verification_status,
       latitude: typeof b.latitude === 'number' ? b.latitude : NaN, longitude: typeof b.longitude === 'number' ? b.longitude : NaN,
       rate: rateText(b), perMonth: priced, guide: !effectiveRate(b) && !!b.guide, pin: pinText(b), pinVague: vaguePins.has(b.id),
       href: boardPath(b),
       digital: DIGITAL_FORMATS.includes(b.format), size: b.width && b.height ? `${b.width}m × ${b.height}m` : null,
-      place: [b.area, b.city].filter(Boolean).join(', ') || UNKNOWN,
+      place: [displayName(b.area), b.city].filter(Boolean).join(', ') || UNKNOWN,
       spec: [FORMAT_LABELS[b.format] ?? b.format, b.width && b.height ? `${b.width}m × ${b.height}m` : null, b.illuminated ? 'Lit' : null].filter(Boolean).join(' · '),
       priceText: priced ? rateText(b) : null,
       facing: facingText(b),
@@ -618,7 +624,7 @@ function MarketplaceContent() {
         .bc-save { position: absolute; top: 10px; right: 10px; z-index: 2; }
         .bc-status { position: absolute; left: 10px; bottom: 10px; z-index: 2; }
         .bc-body { padding: 14px 16px 15px; min-width: 0; }
-        .bc-name { font-size: 0.9375rem; font-weight: 700; color: #0F172A; margin: 0 0 3px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+        .bc-name { font-size: 0.9375rem; font-weight: 700; color: #0F172A; margin: 0 0 3px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
         .bc-place { font-size: 0.8125rem; color: #64748B; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .bc-spec { font-size: 0.8125rem; color: #64748B; margin: 3px 0 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .bc-tags { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 9px; }
@@ -640,6 +646,15 @@ function MarketplaceContent() {
         .mk-search-inline input { width: 100%; box-sizing: border-box; padding: 7px 10px 7px 32px; border-radius: 8px; border: 1px solid #E2E8F0; font: inherit; font-size: 0.8125rem; color: #0F172A; outline: none; background: #fff; }
         .mk-search-inline input:focus { border-color: #1B4F8A; box-shadow: 0 0 0 3px rgba(27,79,138,0.1); }
         .mk-search-inline input.on { border-color: #1B4F8A; background: #EFF6FF; }
+        /* Map on a computer: search, filters and the Grid/Map switch share one row. */
+        @media (min-width: 641px) {
+          .mk-root-map .mk-body { display: flex; align-items: center; gap: 12px; padding: 10px 16px !important; }
+          .mk-root-map .mk-filters { flex: 1; min-width: 0; gap: 6px !important; margin: 0 !important; }
+          .mk-root-map .mk-toolbar { order: 2; margin: 0 !important; flex-wrap: nowrap !important; }
+          .mk-root-map .mk-count, .mk-root-map .mk-total { display: none; }
+          .mk-root-map .mk-select { flex: 1 1 104px; width: 104px; max-width: 158px; text-overflow: ellipsis; }
+          .mk-root-map .mk-search-inline { flex: 1 1 170px; }
+        }
         @media (max-width: 640px) {
           .mk-hero { padding: 24px 16px 104px !important; }
           .mk-hero .rs { height: 84px !important; }
@@ -687,7 +702,7 @@ function MarketplaceContent() {
             display: 'inline-flex', alignItems: 'center', gap: 8,
             marginBottom: 14,
           }}>
-            <span style={{ fontSize: '1rem', color: '#FFC21A', fontWeight: 600 }}>{SHOW_AVAILABILITY ? `${availableCount} boards available now` : `${availableCount} boards listed`}</span>
+            <span style={{ fontSize: '1rem', color: '#FFC21A', fontWeight: 600 }}>{loading ? '\u00a0' : SHOW_AVAILABILITY ? `${availableCount} boards available now` : `${availableCount} boards listed`}</span>
           </div>
           <h1 style={{
             fontFamily: "var(--font-archivo), 'Arial Black', sans-serif", fontStretch: '112%',
@@ -767,11 +782,11 @@ function MarketplaceContent() {
         {/* Toolbar */}
         <div className="mk-toolbar" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12, gap: 12, flexWrap: 'wrap' }}>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
-            <p data-result-count style={{ fontSize: '0.9375rem', fontWeight: 700, color: '#0F172A', margin: 0 }}>
+            <p data-result-count className="mk-count" style={{ fontSize: '0.9375rem', fontWeight: 700, color: '#0F172A', margin: 0 }}>
               {loading ? 'Loading...' : `${filtered.length} board${filtered.length !== 1 ? 's' : ''}`}
             </p>
             {!loading && filtered.length !== boards.length && (
-              <span style={{ fontSize: '0.75rem', color: '#94A3B8' }}>of {boards.length} total</span>
+              <span className="mk-total" style={{ fontSize: '0.75rem', color: '#64748B' }}>of {boards.length} total</span>
             )}
             {filtersActive && (
               <button onClick={clearFilters} style={{ background: 'none', border: 'none', padding: 0, color: '#1B4F8A', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
@@ -807,7 +822,7 @@ function MarketplaceContent() {
           {view === 'map' && (
             <div className="mk-search-inline">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-              <input type="search" aria-label="Search boards" placeholder="Search boards by name, area or road" value={search} onChange={e => setSearch(e.target.value)} className={search ? 'on' : ''} />
+              <input type="search" aria-label="Search boards" placeholder="Name, area or road…" value={search} onChange={e => setSearch(e.target.value)} className={search ? 'on' : ''} />
             </div>
           )}
           {SHOW_AVAILABILITY && <div className="mk-seg" aria-label="Availability">
@@ -842,7 +857,7 @@ function MarketplaceContent() {
           </select>
           <select aria-label="What's nearby" data-filter="nearby" className={`mk-select${nearFilter !== 'all' ? ' on' : ''}`} value={nearFilter}
             onChange={e => { const v = e.target.value as IntelFilter | 'all'; setNearFilter(v); if (v !== 'all') trackMap('filter', v); }}>
-            <option value="all">Any surroundings</option>
+            <option value="all">Surroundings</option>
             {INTEL_FILTERS.map(f => <option key={f.key} value={f.key}>{f.label}</option>)}
           </select>
           {/* Most rates are private in MVP ("Request quote"), so a budget filter would mislead. */}

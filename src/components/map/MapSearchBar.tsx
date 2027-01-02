@@ -51,7 +51,7 @@ export default function MapSearchBar({ placeholder = 'Search any location in Nig
   return (
     <div style={{ width, fontFamily: "'Inter', sans-serif" }}>
       <div style={{ position: 'relative' }}>
-        <svg style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}
+        <svg style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none', zIndex: 1 }}
           width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" strokeWidth="2.5">
           <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
         </svg>
@@ -59,6 +59,7 @@ export default function MapSearchBar({ placeholder = 'Search any location in Nig
           value={query}
           onChange={e => handleChange(e.target.value)}
           placeholder={placeholder}
+          aria-label={placeholder}
           style={{
             width: '100%', boxSizing: 'border-box',
             background: 'rgba(255,255,255,0.97)', backdropFilter: 'blur(12px)',
@@ -73,7 +74,7 @@ export default function MapSearchBar({ placeholder = 'Search any location in Nig
           <div style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', width: 13, height: 13, border: '1.5px solid #E2E8F0', borderTopColor: '#1B4F8A', borderRadius: '50%', animation: 'spin 0.7s linear infinite' }} />
         )}
         {query && !searching && (
-          <button onClick={clear} style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: '#94A3B8', cursor: 'pointer', padding: 2, fontSize: 13 }}>✕</button>
+          <button type="button" aria-label="Clear search" onClick={clear} style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: '#94A3B8', cursor: 'pointer', padding: 2, fontSize: 13 }}>✕</button>
         )}
       </div>
 
