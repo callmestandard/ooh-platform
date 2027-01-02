@@ -8,7 +8,7 @@ export default function robots(): MetadataRoute.Robots {
     rules: {
       userAgent: '*',
       allow: '/',
-      disallow: ['/dashboard/', '/api/', '/o/', '/p/', '/s/', '/t/', '/invoice/', '/report/', '/poe/', '/shortlist', '/reset-password', '/forgot-password'],
+      disallow: ['/dashboard/', '/api/', '/o/', '/p/', '/s/', '/i/', '/t/', '/invoice/', '/report/', '/poe/', '/shortlist', '/reset-password', '/forgot-password'],
     },
     sitemap: `${BASE}/sitemap.xml`,
   };

@@ -7,6 +7,7 @@
  * owner's home page is their requests list instead.
  */
 
+import Link from 'next/link';
 import OwnerApprovalNotice from '@/components/owner/OwnerApprovalNotice';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -882,6 +883,11 @@ function OwnerContent() {
             <p style={{ fontSize: '0.625rem', fontWeight: 600, color: '#94A3B8', margin: 0, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Occupancy</p>
           </div>
           <div className="welcome-num" style={{ width: 1, height: 36, background: '#F1F5F9' }} />
+          {boards.length > 0 && (
+            <Link href="/dashboard/owner/share" style={{ display: 'flex', alignItems: 'center', background: '#fff', color: '#1B4F8A', border: '1.5px solid #1B4F8A', padding: '8px 16px', borderRadius: 10, fontSize: '0.8125rem', fontWeight: 600, textDecoration: 'none', flexShrink: 0 }}>
+              Share my boards
+            </Link>
+          )}
           <button
             onClick={openAdd}
             style={{

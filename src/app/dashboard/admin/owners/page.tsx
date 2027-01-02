@@ -251,6 +251,11 @@ function OwnerDetail({ o, all, onChanged, onGone }: { o: Owner; all: Owner[]; on
       {tab === 'details' && (
         <>
           <PriceSetting o={o} />
+          <div className="mo-block" data-share>
+            <h3>Share their boards</h3>
+            <p className="mo-hint">A page and PDF with {o.name}’s own name and logo, for them to send to clients.</p>
+            <Link href={`/dashboard/admin/owners/share?owner=${encodeURIComponent(o.owner_key)}`} style={{ color: '#1B4F8A', fontWeight: 600, fontSize: '0.875rem' }}>Make a link or PDF</Link>
+          </div>
           <LinkPanel o={o} onChanged={onChanged} />
           <Contacts o={o} onChanged={onChanged} />
           <CompanyForm o={o} onChanged={onChanged} />

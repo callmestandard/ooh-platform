@@ -50,13 +50,13 @@ const RULES: Record<string, RoleRules> = {
     allow: [
       '/dashboard/owner', '/dashboard/owner/add-boards', '/dashboard/owner/post-board', '/dashboard/owner/import-boards',
       '/dashboard/owner/availability-requests', '/dashboard/owner/negotiations', '/dashboard/owner/negotiations/',
-      '/dashboard/owner/claim-boards',
+      '/dashboard/owner/claim-boards', '/dashboard/owner/share',
     ],
     tabs: ['boards'],
   },
   admin: {
     home: '/dashboard/admin/requests',
-    allow: ['/dashboard/admin', '/dashboard/admin/requests', '/dashboard/admin/add-boards', '/dashboard/admin/quotations', '/dashboard/admin/campaigns', '/dashboard/admin/health', '/dashboard/admin/needs-checking', '/dashboard/admin/owners', '/dashboard/admin/launch-ready','/dashboard/admin/claims', '/dashboard/admin/import-boards', '/dashboard/admin/post-board'],
+    allow: ['/dashboard/admin', '/dashboard/admin/requests', '/dashboard/admin/add-boards', '/dashboard/admin/quotations', '/dashboard/admin/campaigns', '/dashboard/admin/health', '/dashboard/admin/needs-checking', '/dashboard/admin/owners', '/dashboard/admin/owners/share', '/dashboard/admin/launch-ready','/dashboard/admin/claims', '/dashboard/admin/import-boards', '/dashboard/admin/post-board'],
     tabs: ['overview', 'inventory', 'users'],
   },
 };

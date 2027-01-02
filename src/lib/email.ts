@@ -592,3 +592,24 @@ export function quotationAnsweredEmail(q: QuotationEmailInfo, action: 'accepted'
   );
   return { subject: `${title}: ${q.ref} — ${q.buyerCompany}`, html };
 }
+
+// ── Requests from an owner's shared boards (072) ─────────────────────────────
+
+/** `path` is the dashboard page to open; null for an owner without a login. */
+export async function emailInventoryRequest(to: string, r: { owner: string; board: string | null; place: string | null; name: string; company: string; contact: string; message: string }, path: string | null) {
+  const html = emailWrap(
+    `${escapeHtml(r.name)} asked about ${escapeHtml(r.board ?? 'your boards')}`,
+    `<h1 style="font-size:22px;font-weight:800;color:#0F172A;margin:0 0 8px;">New request for ${escapeHtml(r.owner)}</h1>
+     <p style="font-size:14px;color:#64748B;margin:0 0 24px;line-height:1.6;">Someone asked about ${r.board ? 'a board' : 'boards'} on ${escapeHtml(r.owner)}&apos;s shared page. Reply to them soon, while they are still choosing.</p>
+     <table cellpadding="0" cellspacing="0" style="width:100%;background:#F8FAFC;border-radius:10px;padding:16px 20px;margin:0 0 8px;"><tbody>
+       ${r.board ? metaRow('Board', escapeHtml([r.board, r.place].filter(Boolean).join(', '))) : ''}
+       ${metaRow('Name', escapeHtml(r.name))}
+       ${r.company ? metaRow('Company', escapeHtml(r.company)) : ''}
+       ${metaRow('Contact', escapeHtml(r.contact))}
+       ${r.message ? metaRow('Message', escapeHtml(r.message)) : ''}
+     </tbody></table>
+     ${path ? btn('See all requests', `${APP_URL}${path}`) : ''}`,
+    path ? undefined : 'You&apos;re receiving this because your boards are shared through OOH Platform.',
+  );
+  await sendEmail(to, `New request: ${(r.board ?? r.owner).replace(/[\r\n]+/g, ' ')}`, html);
+}

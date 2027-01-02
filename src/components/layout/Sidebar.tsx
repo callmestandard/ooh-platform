@@ -186,7 +186,7 @@ const mvpMenus: Partial<Record<DemoRole, Menu>> = {
     }),
     sections: [{ items: [
       item("requests", "Requests", "/dashboard/owner/availability-requests", ICON.inbox, { count: "ownerRequests" }),
-      item("my-boards", "My boards", "/dashboard/owner", ICON.board),
+      item("my-boards", "My boards", "/dashboard/owner", ICON.board, { also: ["/dashboard/owner/share"] }),
       item("deals", "Deals", "/dashboard/owner/negotiations", ICON.chat),
     ] }],
     footer: [SETTINGS],
